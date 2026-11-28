@@ -41,7 +41,8 @@ ipcMain.handle('photo:pick', async (e, gavetaId: string) => {
     filters: [{ name: 'Imagens', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'] }],
   })
   if (res.canceled || !res.filePaths[0]) return null
-  for (const f of readdirSync(photoDir)) if (f.startsWith(gavetaId + '-')) unlinkSync(join(photoDir, f))
+  const own = new RegExp(`^${gavetaId.replace(/-/g, '\\-')}-\\d+(\\.\\w+)?$`)
+  for (const f of readdirSync(photoDir)) if (own.test(f)) unlinkSync(join(photoDir, f))
   const name = `${gavetaId}-${Date.now()}${extname(res.filePaths[0]).toLowerCase()}`
   copyFileSync(res.filePaths[0], join(photoDir, name))
   return name
