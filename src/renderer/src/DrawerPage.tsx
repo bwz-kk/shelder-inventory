@@ -77,7 +77,10 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
               edit((g) => {
                 // Same name already in this drawer: add to its quantity instead of duplicating.
                 const same = g.items.find((i) => normalize(i.name) === normalize(name))
-                if (same) same.qty += qty
+                if (same) {
+                  same.qty += qty
+                  if (note) same.note = note // typed note replaces; empty keeps the old one
+                }
                 else g.items.push({ id: newId(), name, qty, ...(note && { note }) })
               })
             }
