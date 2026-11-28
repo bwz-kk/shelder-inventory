@@ -16,7 +16,7 @@
   --glass-dense: rgba(255, 255, 255, 0.7);
   --glass-edge: rgba(255, 255, 255, 0.8);
   --radius: 14px;
-  font-family: 'Segoe UI', 'Selawik', 'Open Sans', Tahoma, sans-serif;
+  font-family: 'Microsoft Sans Serif', 'MS Sans Serif', Tahoma, sans-serif;
   color: var(--ink);
 }
 
@@ -31,35 +31,7 @@ button, input { font: inherit; color: inherit; }
   inset: 0;
   z-index: -1;
   overflow: hidden;
-  background: linear-gradient(180deg, var(--sky-light) 0%, var(--sky) 45%, var(--cerulean) 100%);
-}
-.flare {
-  position: absolute;
-  top: -18vmax;
-  left: -12vmax;
-  width: 60vmax;
-  height: 60vmax;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0 6%, rgba(255, 255, 255, 0.35) 18%, transparent 55%);
-}
-.hill {
-  position: absolute;
-  left: -10%;
-  width: 120%;
-  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-}
-.hill.back {
-  bottom: -14vh;
-  height: 34vh;
-  background: linear-gradient(180deg, #9be36f, var(--grass-dark));
-  opacity: 0.75;
-  transform: translateX(14%);
-}
-.hill.front {
-  bottom: -20vh;
-  height: 36vh;
-  background:
-    radial-gradient(ellipse at 40% 0%, rgba(255, 255, 255, 0.55), transparent 45%),
-    linear-gradient(180deg, #7ed957 0%, var(--grass) 40%, var(--leaf) 100%);
+  background: var(--sky) url('./assets/theme.jpeg') center / cover no-repeat;
 }
 .bubble {
   position: absolute;

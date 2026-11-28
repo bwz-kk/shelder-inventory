@@ -8,7 +8,6 @@ const bubbles = Array.from({ length: 16 }, (_, i) => ({
 export function Background() {
   return (
     <div className="sky" aria-hidden="true">
-      <div className="flare" />
       {bubbles.map((b, i) => (
         <span
           key={i}
@@ -16,8 +15,6 @@ export function Background() {
           style={{ left: b.left, width: b.size, height: b.size, animationDelay: b.delay, animationDuration: b.dur }}
         />
       ))}
-      <div className="hill back" />
-      <div className="hill front" />
     </div>
   )
 }
