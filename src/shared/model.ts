@@ -1,6 +1,6 @@
 // Tree operations on an Inventory. Mutating ones change the draft passed in, as inside `update((inv) => ...)`.
 import { normalize } from './aggregate.ts'
-import { findUnit, newDrawer, newId, newUnit, nextNumber, type Drawer, type Inventory, type ItemInput, type Unit } from './types.ts'
+import { findUnit, newDrawer, newId, newUnit, nextNumber, type Drawer, type Inventory, type Item, type ItemInput, type Unit } from './types.ts'
 
 /**
  * Brings data.json content up to the current shape. v1 used Portuguese keys
@@ -120,3 +120,8 @@ export function referencedPhotos(units: unknown): Set<string> {
   }
   return keep
 }
+
+/** Display order for a drawer's items. 'az' sorts by name (pt-BR collation); 'added' keeps stored order. Never mutates. */
+export type ItemOrder = 'az' | 'added'
+export const orderItems = (items: Item[], order: ItemOrder): Item[] =>
+  order === 'az' ? [...items].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' })) : items

@@ -1,14 +1,31 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { photoUrl } from '../../shared/ipc'
-import { addItem, changeQty, deleteItem, findDrawer, findDrawerUnit, removeDrawer as removeDrawerFrom, setItemPhoto, updateItem } from '../../shared/model'
+import { addItem, changeQty, orderItems, type ItemOrder, deleteItem, findDrawer, findDrawerUnit, removeDrawer as removeDrawerFrom, setItemPhoto, updateItem } from '../../shared/model'
 import { isHttpLink, removeConfirmText, type Drawer, type Inventory, type Item, type ItemInput } from '../../shared/types'
 import type { Update } from './App'
 import { Icon, IconButton, InlineEdit } from './ui'
 
 type Props = { inventory: Inventory; drawerId: string; update: Update; back: () => void }
 
+const ORDER_KEY = 'itemOrder'
+const savedOrder = (): ItemOrder => {
+  try {
+    return localStorage.getItem(ORDER_KEY) === 'added' ? 'added' : 'az'
+  } catch {
+    return 'az'
+  }
+}
+
 export default function DrawerPage({ inventory, drawerId, update, back }: Props) {
+  const [order, setOrder] = useState<ItemOrder>(savedOrder)
+  const toggleOrder = () => {
+    const next = order === 'az' ? 'added' : 'az'
+    setOrder(next)
+    try {
+      localStorage.setItem(ORDER_KEY, next) // UI preference only; inventory data is untouched
+    } catch {}
+  }
   const unit = findDrawerUnit(inventory, drawerId)
   const drawer = findDrawer(inventory, drawerId)
   useEffect(() => {
@@ -72,9 +89,17 @@ export default function DrawerPage({ inventory, drawerId, update, back }: Props)
             submitLabel="+ Adicionar"
             onSubmit={(input) => updateDrawer((d) => addItem(d, input))}
           />
-          {drawer.items.length === 0 && <p className="empty">Gaveta vazia.</p>}
+          {drawer.items.length === 0 ? (
+            <p className="empty">Gaveta vazia.</p>
+          ) : (
+            <div className="row">
+              <button className="gel silver" onClick={toggleOrder} title="Mudar ordem dos itens">
+                {order === 'az' ? 'Ordem: A–Z' : 'Ordem: adicionados'}
+              </button>
+            </div>
+          )}
           <ul className="items">
-            {drawer.items.map((it) => (
+            {orderItems(drawer.items, order).map((it) => (
               <ItemRow
                 key={it.id}
                 item={it}

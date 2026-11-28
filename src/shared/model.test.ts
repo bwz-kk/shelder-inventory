@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addDrawer, addItem, changeQty, countItems, findDrawer, findDrawerUnit, isOwnPhotoFile, migrate, photoFileName, referencedPhotos, removeLastDrawer, removeUnit, setItemPhoto, updateItem } from './model.ts'
+import { addDrawer, addItem, changeQty, countItems, findDrawer, findDrawerUnit, isOwnPhotoFile, migrate, orderItems, photoFileName, referencedPhotos, removeLastDrawer, removeUnit, setItemPhoto, updateItem } from './model.ts'
 import type { Drawer, Inventory } from './types.ts'
 
 const drawer = (): Drawer => ({ id: 'g1', name: 'Gaveta 1', items: [{ id: 'i1', name: 'Potenciômetro', qty: 2, note: 'old' }] })
@@ -150,4 +150,16 @@ test('referencedPhotos collects drawer and item photos and ignores junk', () => 
   assert.deepEqual([...referencedPhotos(inv.units)].sort(), ['g1-1.jpg', 'item-i1-2.jpg', 'item-i3-3.png'])
   assert.equal(referencedPhotos([null, 1, { drawers: [null, { photo: 7, items: [null, { photo: 'a.jpg' }] }] }]).size, 1)
   assert.equal(referencedPhotos('x').size, 0)
+})
+
+test('orderItems sorts A-Z (accents/case natural, qty 0 in place) without mutating; added keeps order', () => {
+  const items = [
+    { id: 'a', name: 'resistor', qty: 0 },
+    { id: 'b', name: 'Arduino', qty: 1 },
+    { id: 'c', name: 'Ímã', qty: 2 },
+    { id: 'd', name: 'esp32', qty: 3 },
+  ]
+  assert.deepEqual(orderItems(items, 'az').map((i) => i.id), ['b', 'd', 'c', 'a'])
+  assert.deepEqual(items.map((i) => i.id), ['a', 'b', 'c', 'd'])
+  assert.equal(orderItems(items, 'added'), items)
 })
