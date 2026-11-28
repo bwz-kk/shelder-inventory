@@ -72,8 +72,10 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
         </section>
 
         <section className="glass items-panel">
-          <AddItemForm
-            onAdd={(name, qty, note) =>
+          <ItemFields
+            init={null}
+            submitLabel="+ Adicionar"
+            onSubmit={(name, qty, note) =>
               edit((g) => {
                 // Same name already in this drawer: add to its quantity instead of duplicating.
                 const same = g.items.find((i) => normalize(i.name) === normalize(name))
@@ -144,10 +146,6 @@ function ItemFields({ init, submitLabel, onSubmit, onCancel }: { init: Item | nu
       )}
     </form>
   )
-}
-
-function AddItemForm({ onAdd }: { onAdd: SaveFn }) {
-  return <ItemFields init={null} submitLabel="+ Adicionar" onSubmit={onAdd} />
 }
 
 function ItemRow({ item, onQty, onSave, onDelete }: { item: Item; onQty: (d: number) => void; onSave: SaveFn; onDelete: () => void }) {
