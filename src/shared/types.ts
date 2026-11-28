@@ -8,6 +8,10 @@ export const newId = (): string =>
 
 export const newGaveta = (n: number): Gaveta => ({ id: newId(), name: `Gaveta ${n}`, items: [] })
 
+// Next free number for "<prefix> N" names: highest existing N + 1, ignoring renamed entries.
+export const nextNumber = (prefix: string, names: string[]): number =>
+  Math.max(0, ...names.map((n) => Number(n.match(new RegExp(`^${prefix} (\\d+)$`))?.[1] ?? 0))) + 1
+
 export const newGaveteiro = (n: number, drawers = 4): Gaveteiro => ({
   id: newId(),
   name: `Gaveteiro ${n}`,
