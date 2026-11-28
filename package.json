@@ -1,6 +1,6 @@
 {
   "name": "inventario-gavetas-infinitas",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Inventário de Gavetas Infinitas 2000",
   "main": "out/main/index.js",
   "private": true,
