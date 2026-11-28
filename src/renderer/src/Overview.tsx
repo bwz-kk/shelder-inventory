@@ -7,7 +7,8 @@ type Props = { data: Data; update: Update; query: string; setQuery: (q: string) 
 
 export default function Overview({ data, update, query, setQuery, open }: Props) {
   const summaries = sumByName(data, query)
-  const hits = new Set(query.trim() ? summaries.flatMap((s) => s.locations.map((l) => l.gavetaId)) : [])
+  const searching = query.trim() !== ''
+  const hits = new Set(searching ? summaries.flatMap((s) => s.locations.map((l) => l.gavetaId)) : [])
 
   const removeUnit = (id: string) => {
     const unit = findGaveteiro(data, id)
@@ -88,9 +89,9 @@ export default function Overview({ data, update, query, setQuery, open }: Props)
         </section>
 
         <aside className="glass list">
-          <h2>{query.trim() ? 'Resultados' : 'Todos os itens'}</h2>
+          <h2>{searching ? 'Resultados' : 'Todos os itens'}</h2>
           {summaries.length === 0 && (
-            <p className="empty">{query.trim() ? 'Nada encontrado.' : 'Nenhum item ainda. Abra uma gaveta para adicionar.'}</p>
+            <p className="empty">{searching ? 'Nada encontrado.' : 'Nenhum item ainda. Abra uma gaveta para adicionar.'}</p>
           )}
           <ul>
             {summaries.map((s) => (
