@@ -1,5 +1,6 @@
 import { sumByName } from '../../shared/aggregate'
-import { findGaveteiro, newGaveta, newGaveteiro, nextNumber, removeConfirmText, type Data } from '../../shared/types'
+import { addDrawer, addUnit, countItems, removeLastDrawer, removeUnit as removeUnitFrom } from '../../shared/model'
+import { findGaveteiro, removeConfirmText, type Data } from '../../shared/types'
 import type { Update } from './App'
 import { Icon, IconButton, InlineEdit } from './ui'
 
@@ -12,9 +13,8 @@ export default function Overview({ data, update, query, setQuery, open }: Props)
 
   const removeUnit = (id: string) => {
     const unit = findGaveteiro(data, id)
-    const items = unit.gavetas.reduce((n, g) => n + g.items.length, 0)
-    const msg = removeConfirmText(unit.name, items)
-    if (confirm(msg)) update((d) => void (d.gaveteiros = d.gaveteiros.filter((u) => u.id !== id)))
+    const msg = removeConfirmText(unit.name, countItems(unit))
+    if (confirm(msg)) update((d) => removeUnitFrom(d, id))
   }
 
   return (
@@ -68,12 +68,7 @@ export default function Overview({ data, update, query, setQuery, open }: Props)
               <div className="row">
                 <button
                   className="gel green"
-                  onClick={() =>
-                    update((d) => {
-                      const u = findGaveteiro(d, unit.id)
-                      u.gavetas.push(newGaveta(nextNumber('Gaveta', u.gavetas.map((g) => g.name))))
-                    })
-                  }
+                  onClick={() => update((d) => addDrawer(d, unit.id))}
                 >
                   + Gaveta
                 </button>
@@ -83,7 +78,7 @@ export default function Overview({ data, update, query, setQuery, open }: Props)
                   onClick={() => {
                     const last = unit.gavetas[unit.gavetas.length - 1]
                     if (confirm(removeConfirmText(last.name, last.items.length)))
-                      update((d) => void findGaveteiro(d, unit.id).gavetas.pop())
+                      update((d) => removeLastDrawer(d, unit.id))
                   }}
                 >
                   − Gaveta
@@ -94,7 +89,7 @@ export default function Overview({ data, update, query, setQuery, open }: Props)
 
           <button
             className="glass add-unit"
-            onClick={() => update((d) => void d.gaveteiros.push(newGaveteiro(nextNumber('Gaveteiro', d.gaveteiros.map((g) => g.name)))))}
+            onClick={() => update(addUnit)}
           >
             <span className="gel green orb big">+</span>
             Novo gaveteiro

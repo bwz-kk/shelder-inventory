@@ -1,17 +1,14 @@
 import { useEffect, useState } from 'react'
-import { normalize } from '../../shared/aggregate'
 import { photoUrl } from '../../shared/ipc'
-import { findGaveteiro, isHttpLink, newId, removeConfirmText, type Data, type Gaveta, type Item, type ItemInput } from '../../shared/types'
+import { addItem, changeQty, deleteItem, findDrawer, findDrawerUnit, removeDrawer as removeDrawerFrom, updateItem } from '../../shared/model'
+import { isHttpLink, removeConfirmText, type Data, type Gaveta, type Item, type ItemInput } from '../../shared/types'
 import type { Update } from './App'
 import { Icon, IconButton, InlineEdit } from './ui'
 
 type Props = { data: Data; gavetaId: string; update: Update; back: () => void }
 
-const findDrawer = (d: Data, id: string): Gaveta | undefined =>
-  d.gaveteiros.flatMap((u) => u.gavetas).find((g) => g.id === id)
-
 export default function DrawerPage({ data, gavetaId, update, back }: Props) {
-  const unit = data.gaveteiros.find((u) => u.gavetas.some((g) => g.id === gavetaId))
+  const unit = findDrawerUnit(data, gavetaId)
   const drawer = findDrawer(data, gavetaId)
   useEffect(() => {
     if (!drawer) back()
@@ -19,15 +16,11 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
   if (!unit || !drawer) return null
 
   const edit = (change: (g: Gaveta) => void) => update((d) => change(findDrawer(d, gavetaId)!))
-  const editItem = (id: string, change: (it: Item) => void) => edit((g) => change(g.items.find((i) => i.id === id)!))
 
   const removeDrawer = () => {
     const n = drawer.items.length
     if (!confirm(removeConfirmText(drawer.name, n))) return
-    update((d) => {
-      const u = findGaveteiro(d, unit.id)
-      u.gavetas = u.gavetas.filter((g) => g.id !== gavetaId)
-    })
+    update((d) => removeDrawerFrom(d, unit.id, gavetaId))
   }
 
   const pickPhoto = async () => {
@@ -76,17 +69,7 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
           <ItemFields
             init={null}
             submitLabel="+ Adicionar"
-            onSubmit={(input) =>
-              edit((g) => {
-                // Same name already in this drawer: add to its quantity instead of duplicating.
-                const same = g.items.find((i) => normalize(i.name) === normalize(input.name))
-                if (same) {
-                  same.qty += input.qty
-                  if (input.note) same.note = input.note // typed note replaces; empty keeps the old one
-                }
-                else g.items.push({ id: newId(), ...input })
-              })
-            }
+            onSubmit={(input) => edit((g) => addItem(g, input))}
           />
           {drawer.items.length === 0 && <p className="empty">Gaveta vazia.</p>}
           <ul className="items">
@@ -94,17 +77,10 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
               <ItemRow
                 key={it.id}
                 item={it}
-                onQty={(delta) => editItem(it.id, (i) => void (i.qty = Math.max(0, i.qty + delta)))}
-                onSave={({ name, qty, note }) =>
-                  editItem(it.id, (i) => {
-                    i.name = name
-                    i.qty = qty
-                    if (note) i.note = note
-                    else delete i.note
-                  })
-                }
+                onQty={(delta) => edit((g) => changeQty(g, it.id, delta))}
+                onSave={(input) => edit((g) => updateItem(g, it.id, input))}
                 onDelete={() => {
-                  if (confirm(`Excluir "${it.name}"?`)) edit((g) => void (g.items = g.items.filter((i) => i.id !== it.id)))
+                  if (confirm(`Excluir "${it.name}"?`)) edit((g) => deleteItem(g, it.id))
                 }}
               />
             ))}

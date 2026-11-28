@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "test": "node --test src/shared/aggregate.test.ts src/shared/types.test.ts",
+    "test": "node --test src/shared/aggregate.test.ts src/shared/types.test.ts src/shared/model.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "dist": "electron-vite build && electron-builder --win portable --publish never"
   },
