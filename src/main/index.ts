@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isHttpLink } from '../shared/types'
@@ -31,6 +31,24 @@ ipcMain.handle('data:save', (_e, data: unknown) => {
   const tmp = dataFile + '.tmp'
   writeFileSync(tmp, JSON.stringify(data, null, 2))
   renameSync(tmp, dataFile) // atomic replace: a crash mid-write never leaves a half file
+  // Delete photos no drawer references (removed photo, deleted drawer/unit). Never fails the save.
+  try {
+    const keep = new Set<unknown>()
+    for (const u of (data as { gaveteiros: unknown[] }).gaveteiros) {
+      const gavetas = (u as { gavetas?: unknown } | null)?.gavetas
+      if (Array.isArray(gavetas)) for (const g of gavetas) keep.add((g as { photo?: unknown } | null)?.photo)
+    }
+    for (const f of readdirSync(photoDir)) {
+      if (keep.has(f)) continue
+      const p = join(photoDir, f) // readdir names are plain basenames, so p stays inside photoDir
+      const s = statSync(p)
+      // ponytail: 60s grace so a just-picked photo whose save hasn't arrived survives; track pending picks if saves can lag longer
+      // max of all three: Windows CopyFile keeps the source's mtime, so mtime alone can look old.
+      if (s.isFile() && Date.now() - Math.max(s.mtimeMs, s.ctimeMs, s.birthtimeMs) > 60_000) unlinkSync(p)
+    }
+  } catch (err) {
+    console.error('photo cleanup failed', err)
+  }
 })
 
 ipcMain.handle('photo:pick', async (e, gavetaId: string) => {
