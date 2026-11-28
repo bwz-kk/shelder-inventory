@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { normalize } from '../../shared/aggregate'
-import { newId, type Data, type Gaveta, type Item } from '../../shared/types'
+import { findGaveteiro, isHttpLink, newId, removeConfirmText, type Data, type Gaveta, type Item } from '../../shared/types'
 import type { Update } from './App'
 import { Icon, IconButton, InlineEdit } from './ui'
 
@@ -22,9 +22,9 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
 
   const removeDrawer = () => {
     const n = drawer.items.length
-    if (!confirm(n ? `"${drawer.name}" tem ${n} itens. Remover mesmo assim?` : `Remover "${drawer.name}"?`)) return
+    if (!confirm(removeConfirmText(drawer.name, n))) return
     update((d) => {
-      const u = d.gaveteiros.find((x) => x.id === unit.id)!
+      const u = findGaveteiro(d, unit.id)
       u.gavetas = u.gavetas.filter((g) => g.id !== gavetaId)
     })
   }
@@ -167,7 +167,7 @@ function ItemRow({ item, onQty, onSave, onDelete }: { item: Item; onQty: (d: num
       </li>
     )
   }
-  const isLink = /^https?:\/\/\S+$/.test(item.note ?? '')
+  const isLink = isHttpLink(item.note ?? '')
   return (
     <li className={`item ${item.qty === 0 ? 'zero' : ''}`}>
       <div className="qty-ctrl">
