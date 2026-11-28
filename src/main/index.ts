@@ -1,0 +1,82 @@
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { basename, extname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+// Portable .exe: data lives beside the .exe. Dev / unpacked: Electron's userData folder.
+const baseDir = process.env.PORTABLE_EXECUTABLE_DIR ?? app.getPath('userData')
+const dataDir = join(baseDir, 'gavetas-dados')
+const photoDir = join(dataDir, 'fotos')
+const dataFile = join(dataDir, 'data.json')
+mkdirSync(photoDir, { recursive: true })
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'foto', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
+
+ipcMain.handle('data:load', () => {
+  if (!existsSync(dataFile)) return null
+  try {
+    return JSON.parse(readFileSync(dataFile, 'utf8'))
+  } catch {
+    // Keep the unreadable file instead of letting the app overwrite it with a fresh seed.
+    renameSync(dataFile, join(dataDir, `data.corrompido-${Date.now()}.json`))
+    return null
+  }
+})
+
+ipcMain.handle('data:save', (_e, data: unknown) => {
+  if (!data || typeof data !== 'object' || !Array.isArray((data as { gaveteiros?: unknown }).gaveteiros)) {
+    throw new Error('invalid data')
+  }
+  const tmp = dataFile + '.tmp'
+  writeFileSync(tmp, JSON.stringify(data, null, 2))
+  renameSync(tmp, dataFile) // atomic replace: a crash mid-write never leaves a half file
+})
+
+ipcMain.handle('photo:pick', async (e, gavetaId: string) => {
+  if (!/^[\w-]+$/.test(gavetaId)) throw new Error('invalid id')
+  const win = BrowserWindow.fromWebContents(e.sender)!
+  const res = await dialog.showOpenDialog(win, {
+    title: 'Escolher foto da gaveta',
+    properties: ['openFile'],
+    filters: [{ name: 'Imagens', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'] }],
+  })
+  if (res.canceled || !res.filePaths[0]) return null
+  for (const f of readdirSync(photoDir)) if (f.startsWith(gavetaId + '-')) unlinkSync(join(photoDir, f))
+  const name = `${gavetaId}-${Date.now()}${extname(res.filePaths[0]).toLowerCase()}`
+  copyFileSync(res.filePaths[0], join(photoDir, name))
+  return name
+})
+
+function createWindow(): void {
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 900,
+    minHeight: 600,
+    title: 'Inventário de Gavetas Infinitas 2000',
+    autoHideMenuBar: true,
+    backgroundColor: '#4fc3f7',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  })
+  // Links in item notes (datasheets) open in the real browser, never inside the app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (e) => e.preventDefault())
+  if (process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)
+  else win.loadFile(join(__dirname, '../renderer/index.html'))
+}
+
+app.whenReady().then(() => {
+  // foto://img/<file> serves only files from fotos/; basename blocks ../ traversal.
+  protocol.handle('foto', (req) => net.fetch(pathToFileURL(join(photoDir, basename(new URL(req.url).pathname))).toString()))
+  createWindow()
+})
+
+app.on('window-all-closed', () => app.quit())

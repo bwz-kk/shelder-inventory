@@ -1,0 +1,17 @@
+export type Item = { id: string; name: string; qty: number; note?: string }
+export type Gaveta = { id: string; name: string; photo?: string; items: Item[] }
+export type Gaveteiro = { id: string; name: string; gavetas: Gaveta[] }
+export type Data = { version: 1; gaveteiros: Gaveteiro[] }
+
+export const newId = (): string =>
+  Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+
+export const newGaveta = (n: number): Gaveta => ({ id: newId(), name: `Gaveta ${n}`, items: [] })
+
+export const newGaveteiro = (n: number, drawers = 4): Gaveteiro => ({
+  id: newId(),
+  name: `Gaveteiro ${n}`,
+  gavetas: Array.from({ length: drawers }, (_, i) => newGaveta(i + 1)),
+})
+
+export const seed = (): Data => ({ version: 1, gaveteiros: [newGaveteiro(1), newGaveteiro(2)] })
