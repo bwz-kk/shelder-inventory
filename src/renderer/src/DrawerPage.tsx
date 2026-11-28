@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { normalize } from '../../shared/aggregate'
-import { findGaveteiro, isHttpLink, newId, removeConfirmText, type Data, type Gaveta, type Item } from '../../shared/types'
+import { findGaveteiro, isHttpLink, newId, removeConfirmText, type Data, type Gaveta, type Item, type ItemInput } from '../../shared/types'
 import type { Update } from './App'
 import { Icon, IconButton, InlineEdit } from './ui'
 
@@ -75,15 +75,15 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
           <ItemFields
             init={null}
             submitLabel="+ Adicionar"
-            onSubmit={(name, qty, note) =>
+            onSubmit={(input) =>
               edit((g) => {
                 // Same name already in this drawer: add to its quantity instead of duplicating.
-                const same = g.items.find((i) => normalize(i.name) === normalize(name))
+                const same = g.items.find((i) => normalize(i.name) === normalize(input.name))
                 if (same) {
-                  same.qty += qty
-                  if (note) same.note = note // typed note replaces; empty keeps the old one
+                  same.qty += input.qty
+                  if (input.note) same.note = input.note // typed note replaces; empty keeps the old one
                 }
-                else g.items.push({ id: newId(), name, qty, ...(note && { note }) })
+                else g.items.push({ id: newId(), ...input })
               })
             }
           />
@@ -94,7 +94,7 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
                 key={it.id}
                 item={it}
                 onQty={(delta) => editItem(it.id, (i) => void (i.qty = Math.max(0, i.qty + delta)))}
-                onSave={(name, qty, note) =>
+                onSave={({ name, qty, note }) =>
                   editItem(it.id, (i) => {
                     i.name = name
                     i.qty = qty
@@ -114,7 +114,7 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
   )
 }
 
-type SaveFn = (name: string, qty: number, note: string) => void
+type SaveFn = (input: ItemInput) => void
 
 function ItemFields({ init, submitLabel, onSubmit, onCancel }: { init: Item | null; submitLabel: string; onSubmit: SaveFn; onCancel?: () => void }) {
   const [name, setName] = useState(init?.name ?? '')
@@ -127,8 +127,9 @@ function ItemFields({ init, submitLabel, onSubmit, onCancel }: { init: Item | nu
         e.preventDefault()
         const n = name.trim()
         const q = Math.max(0, Math.floor(Number(qty)) || 0)
+        const t = note.trim()
         if (!n) return
-        onSubmit(n, q, note.trim())
+        onSubmit({ name: n, qty: q, ...(t && { note: t }) })
         if (!init) {
           setName('')
           setQty('1')
@@ -159,8 +160,8 @@ function ItemRow({ item, onQty, onSave, onDelete }: { item: Item; onQty: (d: num
         <ItemFields
           init={item}
           submitLabel="Salvar"
-          onSubmit={(...a) => {
-            onSave(...a)
+          onSubmit={(input) => {
+            onSave(input)
             setEditing(false)
           }}
           onCancel={() => setEditing(false)}
