@@ -17,7 +17,7 @@ const data: Data = {
     {
       id: 'u2',
       name: 'Gaveteiro 2',
-      gavetas: [{ id: 'g3', name: 'Gaveta 1', items: [{ id: 'd', name: ' potenciometro ', qty: 2 }] }],
+      gavetas: [{ id: 'g3', name: 'Gaveta 1', items: [{ id: 'd', name: ' potenciometro ', qty: 2 }, { id: 'e', name: 'ESP32', qty: 1 }] }],
     },
   ],
 }
@@ -33,4 +33,11 @@ test('search matches name or note; qty 0 still listed', () => {
   assert.deepEqual(sumByName(data, 'esp').map((s) => s.name), ['ESP 32'])
   assert.equal(sumByName(data, 'nada').length, 0)
   assert.equal(sumByName(data).length, 3)
+})
+
+test('names differing only in spaces sum together; spaced query matches', () => {
+  const esp = sumByName(data).find((s) => s.name === 'ESP 32')
+  assert.equal(esp?.total, 3)
+  assert.deepEqual(sumByName(data, 'esp 32').map((s) => [s.name, s.total]), [['ESP 32', 3]])
+  assert.deepEqual(sumByName(data, 'esp32').map((s) => s.name), ['ESP 32'])
 })
