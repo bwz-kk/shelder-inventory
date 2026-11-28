@@ -52,6 +52,13 @@ export function changeQty(drawer: Drawer, id: string, delta: number): void {
   i.qty = Math.max(0, i.qty + delta)
 }
 
+/** Sets the item's stored photo file name; undefined removes it (the file goes in the next save's cleanup). */
+export function setItemPhoto(drawer: Drawer, id: string, photo: string | undefined): void {
+  const i = drawer.items.find((i) => i.id === id)!
+  if (photo) i.photo = photo
+  else delete i.photo
+}
+
 export function deleteItem(drawer: Drawer, id: string): void {
   drawer.items = drawer.items.filter((i) => i.id !== id)
 }
@@ -76,4 +83,40 @@ export function addUnit(inv: Inventory): void {
 
 export function removeUnit(inv: Inventory, id: string): void {
   inv.units = inv.units.filter((u) => u.id !== id)
+}
+
+// ---------- photo files in fotos/ ----------
+
+export type PhotoOwner = 'drawer' | 'item'
+
+// Drawer: <drawerId>-<ms><ext>. Item: item-<itemId>-<ms><ext>, so the two never share a name.
+const photoPrefix = (owner: PhotoOwner, id: string): string => (owner === 'item' ? `item-${id}-` : `${id}-`)
+
+export const photoFileName = (owner: PhotoOwner, id: string, ext: string, now = Date.now()): string =>
+  `${photoPrefix(owner, id)}${now}${ext}`
+
+/** Exact match on this owner's names only: another drawer's or item's file never matches, even with a longer id sharing the prefix. */
+export function isOwnPhotoFile(owner: PhotoOwner, id: string, file: string): boolean {
+  const p = photoPrefix(owner, id)
+  return file.startsWith(p) && /^\d+(\.\w+)?$/.test(file.slice(p.length))
+}
+
+/** Every photo file name the data references: drawer photos plus item photos. Tolerates any input shape (it comes over IPC). */
+export function referencedPhotos(units: unknown): Set<string> {
+  const keep = new Set<string>()
+  const add = (o: unknown) => {
+    const p = (o as { photo?: unknown } | null)?.photo
+    if (typeof p === 'string') keep.add(p)
+  }
+  if (!Array.isArray(units)) return keep
+  for (const u of units) {
+    const drawers = (u as { drawers?: unknown } | null)?.drawers
+    if (!Array.isArray(drawers)) continue
+    for (const d of drawers) {
+      add(d)
+      const items = (d as { items?: unknown } | null)?.items
+      if (Array.isArray(items)) items.forEach(add)
+    }
+  }
+  return keep
 }

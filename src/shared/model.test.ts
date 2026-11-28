@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addDrawer, addItem, changeQty, countItems, findDrawer, findDrawerUnit, migrate, removeLastDrawer, removeUnit, updateItem } from './model.ts'
+import { addDrawer, addItem, changeQty, countItems, findDrawer, findDrawerUnit, isOwnPhotoFile, migrate, photoFileName, referencedPhotos, removeLastDrawer, removeUnit, setItemPhoto, updateItem } from './model.ts'
 import type { Drawer, Inventory } from './types.ts'
 
 const drawer = (): Drawer => ({ id: 'g1', name: 'Gaveta 1', items: [{ id: 'i1', name: 'Potenciômetro', qty: 2, note: 'old' }] })
@@ -116,4 +116,38 @@ test('migrate: unrecognized input returns null', () => {
   for (const junk of [null, undefined, 42, 'x', [], {}, { version: 3, units: [] }, { version: 2 }, { gaveteiros: [{ id: 'u1' }] }, { version: 2, gaveteiros: [] }]) {
     assert.equal(migrate(junk), null, JSON.stringify(junk))
   }
+})
+
+test('setItemPhoto sets and removes; addItem merge and updateItem keep the photo', () => {
+  const d = drawer()
+  setItemPhoto(d, 'i1', 'item-i1-5.jpg')
+  addItem(d, { name: 'potenciometro', qty: 1 })
+  updateItem(d, 'i1', { name: 'Potenciômetro', qty: 3 })
+  assert.equal(d.items[0].photo, 'item-i1-5.jpg')
+  setItemPhoto(d, 'i1', undefined)
+  assert.equal('photo' in d.items[0], false)
+})
+
+test('isOwnPhotoFile: an owner matches only its own files, never another drawer or item', () => {
+  const files = ['g1-100.jpg', 'g1-200', 'g1-1-300.jpg', 'g10-400.png', 'item-g1-500.jpg', 'item-i1-600.webp', 'item-i1-2-700.jpg', 'item-i10-800.jpg', 'g1-x.jpg', 'data.json']
+  const own = (owner: 'drawer' | 'item', id: string) => files.filter((f) => isOwnPhotoFile(owner, id, f))
+  assert.deepEqual(own('drawer', 'g1'), ['g1-100.jpg', 'g1-200'])
+  assert.deepEqual(own('drawer', 'g1-1'), ['g1-1-300.jpg'])
+  assert.deepEqual(own('item', 'g1'), ['item-g1-500.jpg'])
+  assert.deepEqual(own('item', 'i1'), ['item-i1-600.webp'])
+  assert.deepEqual(own('item', 'i1-2'), ['item-i1-2-700.jpg'])
+  assert.deepEqual(own('drawer', 'item'), [])
+  assert.equal(photoFileName('item', 'i1', '.jpg', 42), 'item-i1-42.jpg')
+  assert.equal(photoFileName('drawer', 'g1', '.png', 42), 'g1-42.png')
+  assert.ok(isOwnPhotoFile('item', 'i1', photoFileName('item', 'i1', '.jpg')))
+})
+
+test('referencedPhotos collects drawer and item photos and ignores junk', () => {
+  const inv = inventory()
+  inv.units[0].drawers[0].photo = 'g1-1.jpg'
+  inv.units[0].drawers[0].items[0].photo = 'item-i1-2.jpg'
+  inv.units[1].drawers.push({ id: 'g3', name: 'Gaveta 3', items: [{ id: 'i3', name: 'LED', qty: 1, photo: 'item-i3-3.png' }] })
+  assert.deepEqual([...referencedPhotos(inv.units)].sort(), ['g1-1.jpg', 'item-i1-2.jpg', 'item-i3-3.png'])
+  assert.equal(referencedPhotos([null, 1, { drawers: [null, { photo: 7, items: [null, { photo: 'a.jpg' }] }] }]).size, 1)
+  assert.equal(referencedPhotos('x').size, 0)
 })

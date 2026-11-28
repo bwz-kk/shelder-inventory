@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { basename, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isHttpLink, type Inventory } from '../shared/types'
-import { migrate } from '../shared/model'
+import { isOwnPhotoFile, migrate, photoFileName, referencedPhotos, type PhotoOwner } from '../shared/model'
 import { IPC, PHOTO_SCHEME } from '../shared/ipc'
 
 // Portable .exe: data lives beside the .exe. Dev / unpacked: Electron's userData folder.
@@ -42,13 +42,9 @@ ipcMain.handle(IPC.save, (_e, inventory: unknown) => {
   const tmp = dataFile + '.tmp'
   writeFileSync(tmp, JSON.stringify(inventory, null, 2))
   renameSync(tmp, dataFile) // atomic replace: a crash mid-write never leaves a half file
-  // Delete photos no drawer references (removed photo, deleted drawer/unit). Never fails the save.
+  // Delete photos no drawer or item references (removed photo, deleted item/drawer/unit). Never fails the save.
   try {
-    const keep = new Set<unknown>()
-    for (const u of units) {
-      const drawers = (u as { drawers?: unknown } | null)?.drawers
-      if (Array.isArray(drawers)) for (const d of drawers) keep.add((d as { photo?: unknown } | null)?.photo)
-    }
+    const keep = referencedPhotos(units)
     for (const f of readdirSync(photoDir)) {
       if (keep.has(f)) continue
       const p = join(photoDir, f) // readdir names are plain basenames, so p stays inside photoDir
@@ -62,18 +58,18 @@ ipcMain.handle(IPC.save, (_e, inventory: unknown) => {
   }
 })
 
-ipcMain.handle(IPC.pickPhoto, async (e, drawerId: string) => {
-  if (!/^[\w-]+$/.test(drawerId)) throw new Error('invalid id')
+ipcMain.handle(IPC.pickPhoto, async (e, owner: PhotoOwner, id: string) => {
+  if (owner !== 'drawer' && owner !== 'item') throw new Error('invalid owner')
+  if (!/^[\w-]+$/.test(id)) throw new Error('invalid id')
   const win = BrowserWindow.fromWebContents(e.sender)!
   const res = await dialog.showOpenDialog(win, {
-    title: 'Escolher foto da gaveta',
+    title: owner === 'item' ? 'Escolher foto do item' : 'Escolher foto da gaveta',
     properties: ['openFile'],
     filters: [{ name: 'Imagens', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'] }],
   })
   if (res.canceled || !res.filePaths[0]) return null
-  const own = new RegExp(`^${drawerId.replace(/-/g, '\\-')}-\\d+(\\.\\w+)?$`)
-  for (const f of readdirSync(photoDir)) if (own.test(f)) unlinkSync(join(photoDir, f))
-  const name = `${drawerId}-${Date.now()}${extname(res.filePaths[0]).toLowerCase()}`
+  for (const f of readdirSync(photoDir)) if (isOwnPhotoFile(owner, id, f)) unlinkSync(join(photoDir, f))
+  const name = photoFileName(owner, id, extname(res.filePaths[0]).toLowerCase())
   copyFileSync(res.filePaths[0], join(photoDir, name))
   return name
 })

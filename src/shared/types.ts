@@ -1,4 +1,4 @@
-export type Item = { id: string; name: string; qty: number; note?: string }
+export type Item = { id: string; name: string; qty: number; note?: string; photo?: string }
 export type ItemInput = Omit<Item, 'id'>
 export type Drawer = { id: string; name: string; photo?: string; items: Item[] }
 export type Unit = { id: string; name: string; drawers: Drawer[] }
