@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { seed, type Data } from '../../shared/types'
 import Overview from './Overview'
 import DrawerPage from './DrawerPage'
-import { Background } from './ui'
+import { Background } from './Background'
 
 export type Update = (change: (draft: Data) => void) => void
 
