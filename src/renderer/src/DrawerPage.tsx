@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { normalize } from '../../shared/aggregate'
+import { photoUrl } from '../../shared/ipc'
 import { findGaveteiro, isHttpLink, newId, removeConfirmText, type Data, type Gaveta, type Item, type ItemInput } from '../../shared/types'
 import type { Update } from './App'
 import { Icon, IconButton, InlineEdit } from './ui'
@@ -52,7 +53,7 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
       <main className="drawer-page">
         <section className="glass photo-panel">
           {drawer.photo ? (
-            <img className="photo" src={`foto://img/${drawer.photo}`} alt={`Foto de ${drawer.name}`} />
+            <img className="photo" src={photoUrl(drawer.photo)} alt={`Foto de ${drawer.name}`} />
           ) : (
             <div className="photo placeholder">
               <Icon name="camera" />
