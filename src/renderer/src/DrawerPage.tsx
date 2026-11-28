@@ -1,31 +1,31 @@
 import { useEffect, useState } from 'react'
 import { photoUrl } from '../../shared/ipc'
 import { addItem, changeQty, deleteItem, findDrawer, findDrawerUnit, removeDrawer as removeDrawerFrom, updateItem } from '../../shared/model'
-import { isHttpLink, removeConfirmText, type Data, type Gaveta, type Item, type ItemInput } from '../../shared/types'
+import { isHttpLink, removeConfirmText, type Drawer, type Inventory, type Item, type ItemInput } from '../../shared/types'
 import type { Update } from './App'
 import { Icon, IconButton, InlineEdit } from './ui'
 
-type Props = { data: Data; gavetaId: string; update: Update; back: () => void }
+type Props = { inventory: Inventory; drawerId: string; update: Update; back: () => void }
 
-export default function DrawerPage({ data, gavetaId, update, back }: Props) {
-  const unit = findDrawerUnit(data, gavetaId)
-  const drawer = findDrawer(data, gavetaId)
+export default function DrawerPage({ inventory, drawerId, update, back }: Props) {
+  const unit = findDrawerUnit(inventory, drawerId)
+  const drawer = findDrawer(inventory, drawerId)
   useEffect(() => {
     if (!drawer) back()
   })
   if (!unit || !drawer) return null
 
-  const edit = (change: (g: Gaveta) => void) => update((d) => change(findDrawer(d, gavetaId)!))
+  const updateDrawer = (change: (d: Drawer) => void) => update((inv) => change(findDrawer(inv, drawerId)!))
 
   const removeDrawer = () => {
     const n = drawer.items.length
     if (!confirm(removeConfirmText(drawer.name, n))) return
-    update((d) => removeDrawerFrom(d, unit.id, gavetaId))
+    update((inv) => removeDrawerFrom(inv, unit.id, drawerId))
   }
 
   const pickPhoto = async () => {
-    const name = await window.api.pickPhoto(gavetaId)
-    if (name) edit((g) => void (g.photo = name))
+    const name = await window.api.pickPhoto(drawerId)
+    if (name) updateDrawer((d) => void (d.photo = name))
   }
 
   return (
@@ -36,7 +36,7 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
         </button>
         <h1 className="title small">
           {unit.name} ·{' '}
-          <InlineEdit value={drawer.name} onSave={(name) => edit((g) => void (g.name = name))} />
+          <InlineEdit value={drawer.name} onSave={(name) => updateDrawer((d) => void (d.name = name))} />
         </h1>
         <button className="gel red" onClick={removeDrawer}>
           <Icon name="trash" /> Remover gaveta
@@ -58,7 +58,7 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
               <Icon name="camera" /> {drawer.photo ? 'Trocar foto' : 'Adicionar foto'}
             </button>
             {drawer.photo && (
-              <button className="gel silver" onClick={() => edit((g) => void delete g.photo)}>
+              <button className="gel silver" onClick={() => updateDrawer((d) => void delete d.photo)}>
                 Remover foto
               </button>
             )}
@@ -69,7 +69,7 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
           <ItemFields
             init={null}
             submitLabel="+ Adicionar"
-            onSubmit={(input) => edit((g) => addItem(g, input))}
+            onSubmit={(input) => updateDrawer((d) => addItem(d, input))}
           />
           {drawer.items.length === 0 && <p className="empty">Gaveta vazia.</p>}
           <ul className="items">
@@ -77,10 +77,10 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
               <ItemRow
                 key={it.id}
                 item={it}
-                onQty={(delta) => edit((g) => changeQty(g, it.id, delta))}
-                onSave={(input) => edit((g) => updateItem(g, it.id, input))}
+                onQty={(delta) => updateDrawer((d) => changeQty(d, it.id, delta))}
+                onSave={(input) => updateDrawer((d) => updateItem(d, it.id, input))}
                 onDelete={() => {
-                  if (confirm(`Excluir "${it.name}"?`)) edit((g) => deleteItem(g, it.id))
+                  if (confirm(`Excluir "${it.name}"?`)) updateDrawer((d) => deleteItem(d, it.id))
                 }}
               />
             ))}
@@ -91,9 +91,9 @@ export default function DrawerPage({ data, gavetaId, update, back }: Props) {
   )
 }
 
-type SaveFn = (input: ItemInput) => void
+type SubmitItem = (input: ItemInput) => void
 
-function ItemFields({ init, submitLabel, onSubmit, onCancel }: { init: Item | null; submitLabel: string; onSubmit: SaveFn; onCancel?: () => void }) {
+function ItemFields({ init, submitLabel, onSubmit, onCancel }: { init: Item | null; submitLabel: string; onSubmit: SubmitItem; onCancel?: () => void }) {
   const [name, setName] = useState(init?.name ?? '')
   const [qty, setQty] = useState(String(init?.qty ?? 1))
   const [note, setNote] = useState(init?.note ?? '')
@@ -129,7 +129,7 @@ function ItemFields({ init, submitLabel, onSubmit, onCancel }: { init: Item | nu
   )
 }
 
-function ItemRow({ item, onQty, onSave, onDelete }: { item: Item; onQty: (d: number) => void; onSave: SaveFn; onDelete: () => void }) {
+function ItemRow({ item, onQty, onSave, onDelete }: { item: Item; onQty: (delta: number) => void; onSave: SubmitItem; onDelete: () => void }) {
   const [editing, setEditing] = useState(false)
   if (editing) {
     return (

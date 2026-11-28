@@ -2,7 +2,8 @@ import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'elect
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { isHttpLink } from '../shared/types'
+import { isHttpLink, type Inventory } from '../shared/types'
+import { migrate } from '../shared/model'
 import { IPC, PHOTO_SCHEME } from '../shared/ipc'
 
 // Portable .exe: data lives beside the .exe. Dev / unpacked: Electron's userData folder.
@@ -10,34 +11,43 @@ const baseDir = process.env.PORTABLE_EXECUTABLE_DIR ?? app.getPath('userData')
 const dataDir = join(baseDir, 'gavetas-dados')
 const photoDir = join(dataDir, 'fotos')
 const dataFile = join(dataDir, 'data.json')
+const backupFile = join(dataDir, 'data.v1-backup.json')
 mkdirSync(photoDir, { recursive: true })
 
 protocol.registerSchemesAsPrivileged([{ scheme: PHOTO_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 
 ipcMain.handle(IPC.load, () => {
   if (!existsSync(dataFile)) return null
+  let raw: unknown
+  let inventory: Inventory | null = null
   try {
-    return JSON.parse(readFileSync(dataFile, 'utf8'))
-  } catch {
-    // Keep the unreadable file instead of letting the app overwrite it with a fresh seed.
+    raw = JSON.parse(readFileSync(dataFile, 'utf8'))
+    inventory = migrate(raw)
+  } catch {}
+  if (!inventory) {
+    // Unreadable or unrecognized: keep the file instead of letting the app overwrite it with a fresh seed.
     renameSync(dataFile, join(dataDir, `data.corrompido-${Date.now()}.json`))
     return null
   }
+  // Migrated: keep the original once. The new shape reaches disk on the next save.
+  if (inventory !== raw && !existsSync(backupFile)) copyFileSync(dataFile, backupFile)
+  return inventory
 })
 
-ipcMain.handle(IPC.save, (_e, data: unknown) => {
-  if (!data || typeof data !== 'object' || !Array.isArray((data as { gaveteiros?: unknown }).gaveteiros)) {
+ipcMain.handle(IPC.save, (_e, inventory: unknown) => {
+  const units = (inventory as { units?: unknown } | null)?.units
+  if (!inventory || typeof inventory !== 'object' || (inventory as { version?: unknown }).version !== 2 || !Array.isArray(units)) {
     throw new Error('invalid data')
   }
   const tmp = dataFile + '.tmp'
-  writeFileSync(tmp, JSON.stringify(data, null, 2))
+  writeFileSync(tmp, JSON.stringify(inventory, null, 2))
   renameSync(tmp, dataFile) // atomic replace: a crash mid-write never leaves a half file
   // Delete photos no drawer references (removed photo, deleted drawer/unit). Never fails the save.
   try {
     const keep = new Set<unknown>()
-    for (const u of (data as { gaveteiros: unknown[] }).gaveteiros) {
-      const gavetas = (u as { gavetas?: unknown } | null)?.gavetas
-      if (Array.isArray(gavetas)) for (const g of gavetas) keep.add((g as { photo?: unknown } | null)?.photo)
+    for (const u of units) {
+      const drawers = (u as { drawers?: unknown } | null)?.drawers
+      if (Array.isArray(drawers)) for (const d of drawers) keep.add((d as { photo?: unknown } | null)?.photo)
     }
     for (const f of readdirSync(photoDir)) {
       if (keep.has(f)) continue
@@ -52,8 +62,8 @@ ipcMain.handle(IPC.save, (_e, data: unknown) => {
   }
 })
 
-ipcMain.handle(IPC.pickPhoto, async (e, gavetaId: string) => {
-  if (!/^[\w-]+$/.test(gavetaId)) throw new Error('invalid id')
+ipcMain.handle(IPC.pickPhoto, async (e, drawerId: string) => {
+  if (!/^[\w-]+$/.test(drawerId)) throw new Error('invalid id')
   const win = BrowserWindow.fromWebContents(e.sender)!
   const res = await dialog.showOpenDialog(win, {
     title: 'Escolher foto da gaveta',
@@ -61,9 +71,9 @@ ipcMain.handle(IPC.pickPhoto, async (e, gavetaId: string) => {
     filters: [{ name: 'Imagens', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'] }],
   })
   if (res.canceled || !res.filePaths[0]) return null
-  const own = new RegExp(`^${gavetaId.replace(/-/g, '\\-')}-\\d+(\\.\\w+)?$`)
+  const own = new RegExp(`^${drawerId.replace(/-/g, '\\-')}-\\d+(\\.\\w+)?$`)
   for (const f of readdirSync(photoDir)) if (own.test(f)) unlinkSync(join(photoDir, f))
-  const name = `${gavetaId}-${Date.now()}${extname(res.filePaths[0]).toLowerCase()}`
+  const name = `${drawerId}-${Date.now()}${extname(res.filePaths[0]).toLowerCase()}`
   copyFileSync(res.filePaths[0], join(photoDir, name))
   return name
 })

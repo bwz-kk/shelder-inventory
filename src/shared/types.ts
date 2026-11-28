@@ -1,27 +1,28 @@
 export type Item = { id: string; name: string; qty: number; note?: string }
 export type ItemInput = Omit<Item, 'id'>
-export type Gaveta = { id: string; name: string; photo?: string; items: Item[] }
-export type Gaveteiro = { id: string; name: string; gavetas: Gaveta[] }
-export type Data = { version: 1; gaveteiros: Gaveteiro[] }
+export type Drawer = { id: string; name: string; photo?: string; items: Item[] }
+export type Unit = { id: string; name: string; drawers: Drawer[] }
+export type Inventory = { version: 2; units: Unit[] }
 
 export const newId = (): string =>
   Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 
-export const newGaveta = (n: number): Gaveta => ({ id: newId(), name: `Gaveta ${n}`, items: [] })
+// Default names stay Portuguese: they are user-visible UI text.
+export const newDrawer = (n: number): Drawer => ({ id: newId(), name: `Gaveta ${n}`, items: [] })
 
 // Next free number for "<prefix> N" names: highest existing N + 1, ignoring renamed entries.
 export const nextNumber = (prefix: string, names: string[]): number =>
   Math.max(0, ...names.map((n) => Number(n.match(new RegExp(`^${prefix} (\\d+)$`))?.[1] ?? 0))) + 1
 
-export const newGaveteiro = (n: number): Gaveteiro => ({
+export const newUnit = (n: number): Unit => ({
   id: newId(),
   name: `Gaveteiro ${n}`,
-  gavetas: Array.from({ length: 4 }, (_, i) => newGaveta(i + 1)),
+  drawers: Array.from({ length: 4 }, (_, i) => newDrawer(i + 1)),
 })
 
-export const seed = (): Data => ({ version: 1, gaveteiros: [newGaveteiro(1), newGaveteiro(2)] })
+export const seed = (): Inventory => ({ version: 2, units: [newUnit(1), newUnit(2)] })
 
-export const findGaveteiro = (d: Data, id: string): Gaveteiro => d.gaveteiros.find((u) => u.id === id)!
+export const findUnit = (inv: Inventory, id: string): Unit => inv.units.find((u) => u.id === id)!
 
 export const removeConfirmText = (name: string, itemCount: number): string =>
   itemCount ? `"${name}" tem ${itemCount} itens. Remover mesmo assim?` : `Remover "${name}"?`

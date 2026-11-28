@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react'
-import { seed, type Data } from '../../shared/types'
+import { seed, type Inventory } from '../../shared/types'
 import Overview from './Overview'
 import DrawerPage from './DrawerPage'
 import { Background } from './Background'
 
-export type Update = (change: (draft: Data) => void) => void
+export type Update = (change: (draft: Inventory) => void) => void
 
 export default function App() {
-  const [data, setData] = useState<Data | null>(null)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [inventory, setInventory] = useState<Inventory | null>(null)
+  const [openDrawerId, setOpenDrawerId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
 
-  const persist = (next: Data) =>
+  const persist = (next: Inventory) =>
     window.api.save(next).then(
       () => setError(''),
       (e: Error) => setError(`Não foi possível salvar: ${e.message}`),
@@ -20,16 +20,16 @@ export default function App() {
 
   useEffect(() => {
     window.api.load().then((loaded) => {
-      const d = loaded ?? seed()
-      setData(d)
-      if (!loaded) persist(d)
+      const inv = loaded ?? seed()
+      setInventory(inv)
+      if (!loaded) persist(inv)
     })
   }, [])
 
   const update: Update = (change) => {
-    const next = structuredClone(data!)
+    const next = structuredClone(inventory!)
     change(next)
-    setData(next)
+    setInventory(next)
     persist(next)
   }
 
@@ -37,11 +37,11 @@ export default function App() {
     <>
       <Background />
       {error && <div className="error-bar">{error}</div>}
-      {data &&
-        (openId ? (
-          <DrawerPage data={data} gavetaId={openId} update={update} back={() => setOpenId(null)} />
+      {inventory &&
+        (openDrawerId ? (
+          <DrawerPage inventory={inventory} drawerId={openDrawerId} update={update} back={() => setOpenDrawerId(null)} />
         ) : (
-          <Overview data={data} update={update} query={query} setQuery={setQuery} open={setOpenId} />
+          <Overview inventory={inventory} update={update} query={query} setQuery={setQuery} openDrawer={setOpenDrawerId} />
         ))}
     </>
   )

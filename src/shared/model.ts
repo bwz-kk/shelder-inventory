@@ -1,59 +1,79 @@
-// Tree operations on Data. Mutating ones change the draft passed in, as inside `update((d) => ...)`.
+// Tree operations on an Inventory. Mutating ones change the draft passed in, as inside `update((inv) => ...)`.
 import { normalize } from './aggregate.ts'
-import { findGaveteiro, newGaveta, newGaveteiro, newId, nextNumber, type Data, type Gaveta, type Gaveteiro, type ItemInput } from './types.ts'
+import { findUnit, newDrawer, newId, newUnit, nextNumber, type Drawer, type Inventory, type ItemInput, type Unit } from './types.ts'
 
-export const findDrawer = (d: Data, id: string): Gaveta | undefined =>
-  d.gaveteiros.flatMap((u) => u.gavetas).find((g) => g.id === id)
+/**
+ * Brings data.json content up to the current shape. v1 used Portuguese keys
+ * (`gaveteiros[].gavetas[]`); v2 uses `units[].drawers[]`. Drawers and items
+ * are unchanged. Returns the input itself when already v2, null when unrecognized.
+ */
+export function migrate(raw: unknown): Inventory | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as { version?: unknown; units?: unknown; gaveteiros?: unknown }
+  if (r.version === 2 && Array.isArray(r.units)) return raw as Inventory
+  if ((r.version === 1 || r.version === undefined) && Array.isArray(r.gaveteiros)) {
+    const v1Units = r.gaveteiros as { gavetas?: unknown }[]
+    if (!v1Units.every((u) => u && typeof u === 'object' && Array.isArray(u.gavetas))) return null
+    return {
+      version: 2,
+      units: v1Units.map(({ gavetas, ...unit }) => ({ ...(unit as Omit<Unit, 'drawers'>), drawers: gavetas as Drawer[] })),
+    }
+  }
+  return null
+}
 
-export const findDrawerUnit = (d: Data, gavetaId: string): Gaveteiro | undefined =>
-  d.gaveteiros.find((u) => u.gavetas.some((g) => g.id === gavetaId))
+export const findDrawer = (inv: Inventory, id: string): Drawer | undefined =>
+  inv.units.flatMap((u) => u.drawers).find((d) => d.id === id)
 
-export const countItems = (u: Gaveteiro): number => u.gavetas.reduce((n, g) => n + g.items.length, 0)
+export const findDrawerUnit = (inv: Inventory, drawerId: string): Unit | undefined =>
+  inv.units.find((u) => u.drawers.some((d) => d.id === drawerId))
+
+export const countItems = (u: Unit): number => u.drawers.reduce((n, d) => n + d.items.length, 0)
 
 /** Same name already in this drawer: add to its quantity instead of duplicating. */
-export function addItem(g: Gaveta, input: ItemInput): void {
-  const same = g.items.find((i) => normalize(i.name) === normalize(input.name))
+export function addItem(drawer: Drawer, input: ItemInput): void {
+  const same = drawer.items.find((i) => normalize(i.name) === normalize(input.name))
   if (same) {
     same.qty += input.qty
     if (input.note) same.note = input.note // typed note replaces; empty keeps the old one
-  } else g.items.push({ id: newId(), ...input })
+  } else drawer.items.push({ id: newId(), ...input })
 }
 
-export function updateItem(g: Gaveta, id: string, { name, qty, note }: ItemInput): void {
-  const i = g.items.find((i) => i.id === id)!
+export function updateItem(drawer: Drawer, id: string, { name, qty, note }: ItemInput): void {
+  const i = drawer.items.find((i) => i.id === id)!
   i.name = name
   i.qty = qty
   if (note) i.note = note
   else delete i.note
 }
 
-export function changeQty(g: Gaveta, id: string, delta: number): void {
-  const i = g.items.find((i) => i.id === id)!
+export function changeQty(drawer: Drawer, id: string, delta: number): void {
+  const i = drawer.items.find((i) => i.id === id)!
   i.qty = Math.max(0, i.qty + delta)
 }
 
-export function deleteItem(g: Gaveta, id: string): void {
-  g.items = g.items.filter((i) => i.id !== id)
+export function deleteItem(drawer: Drawer, id: string): void {
+  drawer.items = drawer.items.filter((i) => i.id !== id)
 }
 
-export function removeDrawer(d: Data, unitId: string, gavetaId: string): void {
-  const u = findGaveteiro(d, unitId)
-  u.gavetas = u.gavetas.filter((g) => g.id !== gavetaId)
+export function removeDrawer(inv: Inventory, unitId: string, drawerId: string): void {
+  const u = findUnit(inv, unitId)
+  u.drawers = u.drawers.filter((d) => d.id !== drawerId)
 }
 
-export function removeLastDrawer(d: Data, unitId: string): void {
-  findGaveteiro(d, unitId).gavetas.pop()
+export function removeLastDrawer(inv: Inventory, unitId: string): void {
+  findUnit(inv, unitId).drawers.pop()
 }
 
-export function addDrawer(d: Data, unitId: string): void {
-  const u = findGaveteiro(d, unitId)
-  u.gavetas.push(newGaveta(nextNumber('Gaveta', u.gavetas.map((g) => g.name))))
+export function addDrawer(inv: Inventory, unitId: string): void {
+  const u = findUnit(inv, unitId)
+  u.drawers.push(newDrawer(nextNumber('Gaveta', u.drawers.map((d) => d.name))))
 }
 
-export function addUnit(d: Data): void {
-  d.gaveteiros.push(newGaveteiro(nextNumber('Gaveteiro', d.gaveteiros.map((g) => g.name))))
+export function addUnit(inv: Inventory): void {
+  inv.units.push(newUnit(nextNumber('Gaveteiro', inv.units.map((u) => u.name))))
 }
 
-export function removeUnit(d: Data, id: string): void {
-  d.gaveteiros = d.gaveteiros.filter((u) => u.id !== id)
+export function removeUnit(inv: Inventory, id: string): void {
+  inv.units = inv.units.filter((u) => u.id !== id)
 }
