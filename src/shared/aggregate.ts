@@ -3,9 +3,9 @@ import type { Data } from './types.ts'
 export type Location = { gavetaId: string; label: string; qty: number }
 export type Summary = { name: string; total: number; locations: Location[] }
 
-/** Lowercase, no accents, single spaces: "Potenciômetro " and "potenciometro" match. */
+/** Lowercase, no accents, no whitespace: "Potenciômetro " and "potenciometro" match, as do "ESP 32" and "ESP32". */
 export const normalize = (s: string): string =>
-  s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/\s+/g, ' ')
+  s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, '')
 
 /** Sums items with the same name across all drawers, filtered by query (matches name or note). */
 export function sumByName(data: Data, query = ''): Summary[] {
