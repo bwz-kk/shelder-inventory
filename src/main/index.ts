@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { basename, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isHttpLink } from '../shared/types'
+import { IPC, PHOTO_SCHEME } from '../shared/ipc'
 
 // Portable .exe: data lives beside the .exe. Dev / unpacked: Electron's userData folder.
 const baseDir = process.env.PORTABLE_EXECUTABLE_DIR ?? app.getPath('userData')
@@ -11,9 +12,9 @@ const photoDir = join(dataDir, 'fotos')
 const dataFile = join(dataDir, 'data.json')
 mkdirSync(photoDir, { recursive: true })
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'foto', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
+protocol.registerSchemesAsPrivileged([{ scheme: PHOTO_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 
-ipcMain.handle('data:load', () => {
+ipcMain.handle(IPC.load, () => {
   if (!existsSync(dataFile)) return null
   try {
     return JSON.parse(readFileSync(dataFile, 'utf8'))
@@ -24,7 +25,7 @@ ipcMain.handle('data:load', () => {
   }
 })
 
-ipcMain.handle('data:save', (_e, data: unknown) => {
+ipcMain.handle(IPC.save, (_e, data: unknown) => {
   if (!data || typeof data !== 'object' || !Array.isArray((data as { gaveteiros?: unknown }).gaveteiros)) {
     throw new Error('invalid data')
   }
@@ -33,7 +34,7 @@ ipcMain.handle('data:save', (_e, data: unknown) => {
   renameSync(tmp, dataFile) // atomic replace: a crash mid-write never leaves a half file
 })
 
-ipcMain.handle('photo:pick', async (e, gavetaId: string) => {
+ipcMain.handle(IPC.pickPhoto, async (e, gavetaId: string) => {
   if (!/^[\w-]+$/.test(gavetaId)) throw new Error('invalid id')
   const win = BrowserWindow.fromWebContents(e.sender)!
   const res = await dialog.showOpenDialog(win, {
@@ -77,7 +78,7 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   // foto://img/<file> serves only files from fotos/; basename blocks ../ traversal.
-  protocol.handle('foto', (req) => net.fetch(pathToFileURL(join(photoDir, basename(new URL(req.url).pathname))).toString()))
+  protocol.handle(PHOTO_SCHEME, (req) => net.fetch(pathToFileURL(join(photoDir, basename(new URL(req.url).pathname))).toString()))
   createWindow()
 })
 
