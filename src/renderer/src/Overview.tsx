@@ -64,17 +64,30 @@ export default function Overview({ data, update, query, setQuery, open }: Props)
                 <span />
               </div>
 
-              <button
-                className="gel green"
-                onClick={() =>
-                  update((d) => {
-                    const u = findGaveteiro(d, unit.id)
-                    u.gavetas.push(newGaveta(nextNumber('Gaveta', u.gavetas.map((g) => g.name))))
-                  })
-                }
-              >
-                + Gaveta
-              </button>
+              <div className="row">
+                <button
+                  className="gel green"
+                  onClick={() =>
+                    update((d) => {
+                      const u = findGaveteiro(d, unit.id)
+                      u.gavetas.push(newGaveta(nextNumber('Gaveta', u.gavetas.map((g) => g.name))))
+                    })
+                  }
+                >
+                  + Gaveta
+                </button>
+                <button
+                  className="gel red"
+                  disabled={unit.gavetas.length === 0}
+                  onClick={() => {
+                    const last = unit.gavetas[unit.gavetas.length - 1]
+                    if (confirm(removeConfirmText(last.name, last.items.length)))
+                      update((d) => void findGaveteiro(d, unit.id).gavetas.pop())
+                  }}
+                >
+                  − Gaveta
+                </button>
+              </div>
             </article>
           ))}
 
