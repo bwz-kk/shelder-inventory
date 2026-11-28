@@ -12,10 +12,10 @@ export const newGaveta = (n: number): Gaveta => ({ id: newId(), name: `Gaveta ${
 export const nextNumber = (prefix: string, names: string[]): number =>
   Math.max(0, ...names.map((n) => Number(n.match(new RegExp(`^${prefix} (\\d+)$`))?.[1] ?? 0))) + 1
 
-export const newGaveteiro = (n: number, drawers = 4): Gaveteiro => ({
+export const newGaveteiro = (n: number): Gaveteiro => ({
   id: newId(),
   name: `Gaveteiro ${n}`,
-  gavetas: Array.from({ length: drawers }, (_, i) => newGaveta(i + 1)),
+  gavetas: Array.from({ length: 4 }, (_, i) => newGaveta(i + 1)),
 })
 
 export const seed = (): Data => ({ version: 1, gaveteiros: [newGaveteiro(1), newGaveteiro(2)] })
