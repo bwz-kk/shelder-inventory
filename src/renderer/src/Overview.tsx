@@ -1,5 +1,5 @@
 import { sumByName } from '../../shared/aggregate'
-import { newGaveta, newGaveteiro, type Data } from '../../shared/types'
+import { newGaveta, newGaveteiro, nextNumber, type Data } from '../../shared/types'
 import type { Update } from './App'
 import { Icon, IconButton, InlineEdit } from './ui'
 
@@ -69,7 +69,7 @@ export default function Overview({ data, update, query, setQuery, open }: Props)
                 onClick={() =>
                   update((d) => {
                     const u = d.gaveteiros.find((x) => x.id === unit.id)!
-                    u.gavetas.push(newGaveta(u.gavetas.length + 1))
+                    u.gavetas.push(newGaveta(nextNumber('Gaveta', u.gavetas.map((g) => g.name))))
                   })
                 }
               >
@@ -80,7 +80,7 @@ export default function Overview({ data, update, query, setQuery, open }: Props)
 
           <button
             className="glass add-unit"
-            onClick={() => update((d) => void d.gaveteiros.push(newGaveteiro(d.gaveteiros.length + 1)))}
+            onClick={() => update((d) => void d.gaveteiros.push(newGaveteiro(nextNumber('Gaveteiro', d.gaveteiros.map((g) => g.name)))))}
           >
             <span className="gel green orb big">+</span>
             Novo gaveteiro
