@@ -15,3 +15,11 @@ export const newGaveteiro = (n: number, drawers = 4): Gaveteiro => ({
 })
 
 export const seed = (): Data => ({ version: 1, gaveteiros: [newGaveteiro(1), newGaveteiro(2)] })
+
+export const findGaveteiro = (d: Data, id: string): Gaveteiro => d.gaveteiros.find((u) => u.id === id)!
+
+export const removeConfirmText = (name: string, itemCount: number): string =>
+  itemCount ? `"${name}" tem ${itemCount} itens. Remover mesmo assim?` : `Remover "${name}"?`
+
+/** Only http(s) URLs: rendered as links in notes, and the only ones main opens externally. */
+export const isHttpLink = (s: string): boolean => /^https?:\/\/\S+$/.test(s)

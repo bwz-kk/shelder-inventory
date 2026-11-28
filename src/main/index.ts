@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'elect
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { isHttpLink } from '../shared/types'
 
 // Portable .exe: data lives beside the .exe. Dev / unpacked: Electron's userData folder.
 const baseDir = process.env.PORTABLE_EXECUTABLE_DIR ?? app.getPath('userData')
@@ -65,7 +66,7 @@ function createWindow(): void {
   })
   // Links in item notes (datasheets) open in the real browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) shell.openExternal(url)
+    if (isHttpLink(url)) shell.openExternal(url)
     return { action: 'deny' }
   })
   win.webContents.on('will-navigate', (e) => e.preventDefault())

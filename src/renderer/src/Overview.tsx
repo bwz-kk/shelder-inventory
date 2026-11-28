@@ -1,5 +1,5 @@
 import { sumByName } from '../../shared/aggregate'
-import { newGaveta, newGaveteiro, type Data } from '../../shared/types'
+import { findGaveteiro, newGaveta, newGaveteiro, removeConfirmText, type Data } from '../../shared/types'
 import type { Update } from './App'
 import { Icon, IconButton, InlineEdit } from './ui'
 
@@ -10,9 +10,9 @@ export default function Overview({ data, update, query, setQuery, open }: Props)
   const hits = new Set(query.trim() ? summaries.flatMap((s) => s.locations.map((l) => l.gavetaId)) : [])
 
   const removeUnit = (id: string) => {
-    const unit = data.gaveteiros.find((u) => u.id === id)!
+    const unit = findGaveteiro(data, id)
     const items = unit.gavetas.reduce((n, g) => n + g.items.length, 0)
-    const msg = items ? `"${unit.name}" tem ${items} itens. Remover mesmo assim?` : `Remover "${unit.name}"?`
+    const msg = removeConfirmText(unit.name, items)
     if (confirm(msg)) update((d) => void (d.gaveteiros = d.gaveteiros.filter((u) => u.id !== id)))
   }
 
@@ -39,7 +39,7 @@ export default function Overview({ data, update, query, setQuery, open }: Props)
               <header className="unit-head">
                 <InlineEdit
                   value={unit.name}
-                  onSave={(name) => update((d) => void (d.gaveteiros.find((u) => u.id === unit.id)!.name = name))}
+                  onSave={(name) => update((d) => void (findGaveteiro(d, unit.id).name = name))}
                 >
                   <h2>{unit.name}</h2>
                 </InlineEdit>
@@ -68,7 +68,7 @@ export default function Overview({ data, update, query, setQuery, open }: Props)
                 className="gel green"
                 onClick={() =>
                   update((d) => {
-                    const u = d.gaveteiros.find((x) => x.id === unit.id)!
+                    const u = findGaveteiro(d, unit.id)
                     u.gavetas.push(newGaveta(u.gavetas.length + 1))
                   })
                 }
