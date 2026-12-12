@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addDrawer, addItem, addProject, changeLinkQty, changeQty, countItems, findDrawer, findDrawerUnit, findItem, isOwnPhotoFile, linkItem, migrate, orderItems, photoFileName, referencedPhotos, removeLastDrawer, removeProject, removeUnit, setItemPhoto, unlinkItem, updateItem } from './model.ts'
+import { addDrawer, addItem, addProject, changeLinkQty, changeQty, countItems, findDrawer, findDrawerUnit, findItem, isNewerVersion, isOwnPhotoFile, linkItem, migrate, SCHEMA_VERSION, orderItems, photoFileName, referencedPhotos, removeLastDrawer, removeProject, removeUnit, setItemPhoto, unlinkItem, updateItem } from './model.ts'
 import type { Drawer, Inventory } from './types.ts'
 
 const drawer = (): Drawer => ({ id: 'g1', name: 'Gaveta 1', items: [{ id: 'i1', name: 'Potenciômetro', qty: 2, note: 'old' }] })
@@ -208,4 +208,11 @@ test('orderItems sorts A-Z (accents/case natural, qty 0 in place) without mutati
   assert.deepEqual(orderItems(items, 'az').map((i) => i.id), ['b', 'd', 'c', 'a'])
   assert.deepEqual(items.map((i) => i.id), ['a', 'b', 'c', 'd'])
   assert.equal(orderItems(items, 'added'), items)
+})
+
+test('isNewerVersion: only a numeric version above SCHEMA_VERSION counts as newer', () => {
+  assert.equal(isNewerVersion({ version: SCHEMA_VERSION + 1, units: [] }), true)
+  assert.equal(migrate({ version: SCHEMA_VERSION + 1, units: [], projects: [] }), null)
+  for (const raw of [{ version: SCHEMA_VERSION }, { version: 1 }, {}, { version: '9' }, null, undefined, 'x'])
+    assert.equal(isNewerVersion(raw), false)
 })

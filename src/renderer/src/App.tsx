@@ -29,7 +29,7 @@ export default function App() {
       const inv = loaded ?? seed()
       setInventory(inv)
       if (!loaded) persist(inv)
-    })
+    }, (e: Error) => setError(`Não foi possível abrir os dados: ${e.message}`))
   }, [])
 
   const update: Update = (change) => {

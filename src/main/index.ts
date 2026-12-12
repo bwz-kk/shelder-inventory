@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { basename, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isHttpLink, type Inventory } from '../shared/types'
-import { isOwnPhotoFile, migrate, photoFileName, referencedPhotos, type PhotoOwner } from '../shared/model'
+import { isNewerVersion, isOwnPhotoFile, migrate, photoFileName, referencedPhotos, type PhotoOwner } from '../shared/model'
 import { IPC, PHOTO_SCHEME } from '../shared/ipc'
 
 // Portable .exe: data lives beside the .exe. Dev / unpacked: Electron's userData folder.
@@ -15,19 +15,30 @@ mkdirSync(photoDir, { recursive: true })
 
 protocol.registerSchemesAsPrivileged([{ scheme: PHOTO_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 
+// Photo cleanup deletes files, so it runs only once a real inventory has loaded and no unreadable data.json is
+// kept aside: after a fresh seed, an empty inventory would otherwise mark every photo as unused.
+let cleanupAllowed = false
+const hasCorruptFile = () => readdirSync(dataDir).some((f) => f.startsWith('data.corrompido-'))
+
 ipcMain.handle(IPC.load, () => {
-  if (!existsSync(dataFile)) return null
+  if (!existsSync(dataFile)) {
+    cleanupAllowed = !hasCorruptFile()
+    return null
+  }
   let raw: unknown
   let inventory: Inventory | null = null
   try {
     raw = JSON.parse(readFileSync(dataFile, 'utf8'))
     inventory = migrate(raw)
   } catch {}
+  // From a newer app: leave data.json and every photo untouched, and let the window show the error.
+  if (isNewerVersion(raw)) throw new Error('data.json é de uma versão mais nova do app. Use a versão mais recente.')
   if (!inventory) {
     // Unreadable or unrecognized: keep the file instead of letting the app overwrite it with a fresh seed.
     renameSync(dataFile, join(dataDir, `data.corrompido-${Date.now()}.json`))
-    return null
+    return null // cleanupAllowed stays false while the renamed file exists
   }
+  cleanupAllowed = !hasCorruptFile()
   // Migrated: keep the original once per old version (data.v1-backup.json, data.v2-backup.json). The new shape reaches disk on the next save.
   if (inventory !== raw) {
     const backupFile = join(dataDir, `data.v${(raw as { version?: number }).version ?? 1}-backup.json`)
@@ -45,7 +56,7 @@ ipcMain.handle(IPC.save, (_e, inventory: unknown) => {
   writeFileSync(tmp, JSON.stringify(inventory, null, 2))
   renameSync(tmp, dataFile) // atomic replace: a crash mid-write never leaves a half file
   // Delete photos no drawer, item or project references (removed photo, deleted item/drawer/unit/project). Never fails the save.
-  try {
+  if (cleanupAllowed) try {
     const keep = referencedPhotos(units, projects)
     for (const f of readdirSync(photoDir)) {
       if (keep.has(f)) continue

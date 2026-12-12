@@ -7,6 +7,15 @@ import { findUnit, newDrawer, newId, newUnit, nextNumber, type Drawer, type Inve
  * (`gaveteiros[].gavetas[]`); v2 uses `units[].drawers[]`; v3 adds `projects[]`.
  * Drawers and items are unchanged. Returns the input itself when already v3, null when unrecognized.
  */
+/** Schema version this build reads and writes. */
+export const SCHEMA_VERSION = 3
+
+/** True when data.json comes from a newer app: never treat it as corrupt, never seed over it. */
+export const isNewerVersion = (raw: unknown): boolean => {
+  const v = (raw as { version?: unknown } | null)?.version
+  return typeof v === 'number' && v > SCHEMA_VERSION
+}
+
 export function migrate(raw: unknown): Inventory | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as { version?: unknown; units?: unknown; gaveteiros?: unknown; projects?: unknown }
