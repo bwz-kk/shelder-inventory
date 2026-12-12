@@ -3,6 +3,7 @@ import { photoUrl } from '../../shared/ipc'
 import { changeLinkQty, findItem, findProject, linkItem, removeProject, unlinkItem } from '../../shared/model'
 import { removeConfirmText, type Inventory, type Project } from '../../shared/types'
 import type { Update } from './App'
+import { PhotoOverlay } from './DrawerPage'
 import { Icon, IconButton, InlineEdit } from './ui'
 
 type Props = { inventory: Inventory; projectId: string; update: Update; back: () => void }
@@ -10,6 +11,7 @@ type Props = { inventory: Inventory; projectId: string; update: Update; back: ()
 /** One Project: its picture and the inventory Items it uses. Links only reference Items; drawer stock never changes. */
 export default function ProjectPage({ inventory, projectId, update, back }: Props) {
   const [itemId, setItemId] = useState('')
+  const [zoomed, setZoomed] = useState<{ src: string; alt: string } | null>(null)
   const [qty, setQty] = useState('1')
   const project = findProject(inventory, projectId)
   useEffect(() => {
@@ -113,9 +115,14 @@ export default function ProjectPage({ inventory, projectId, update, back }: Prop
               return (
                 <li key={link.itemId} className={`item ${link.qty === 0 ? 'zero' : ''}`}>
                   {item.photo && (
-                    <span className="item-thumb">
+                    <button
+                      className="item-thumb"
+                      title="Ampliar foto"
+                      aria-label="Ampliar foto"
+                      onClick={() => setZoomed({ src: photoUrl(item.photo!), alt: `Foto de ${item.name}` })}
+                    >
                       <img src={photoUrl(item.photo)} alt={`Foto de ${item.name}`} />
-                    </span>
+                    </button>
                   )}
                   <div className="qty-ctrl">
                     <button className="gel orb" aria-label="Diminuir" onClick={() => updateProject((p) => changeLinkQty(p, link.itemId, -1))} disabled={link.qty === 0}>
@@ -137,6 +144,7 @@ export default function ProjectPage({ inventory, projectId, update, back }: Prop
               )
             })}
           </ul>
+          {zoomed && <PhotoOverlay src={zoomed.src} alt={zoomed.alt} onClose={() => setZoomed(null)} />}
         </section>
       </main>
     </div>

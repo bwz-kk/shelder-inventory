@@ -226,7 +226,7 @@ function ItemRow({ item, onQty, onSave, onDelete, onPickPhoto, onRemovePhoto }: 
 }
 
 /** Photo shown large on glass over the whole window. Any click or Esc closes it. */
-function PhotoOverlay({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
+export function PhotoOverlay({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
