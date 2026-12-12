@@ -4,11 +4,11 @@ import { findUnit, newDrawer, newId, newUnit, nextNumber, type Drawer, type Inve
 
 /**
  * Brings data.json content up to the current shape. v1 used Portuguese keys
- * (`gaveteiros[].gavetas[]`); v2 uses `units[].drawers[]`; v3 adds `projects[]`.
- * Drawers and items are unchanged. Returns the input itself when already v3, null when unrecognized.
+ * (`gaveteiros[].gavetas[]`); v2 uses `units[].drawers[]`; v3 adds `projects[]`; v4 adds `boxes[]` to every drawer.
+ * Items are unchanged (none starts in a Box). Returns the input itself when already v4, null when unrecognized.
  */
 /** Schema version this build reads and writes. */
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 /** True when data.json comes from a newer app: never treat it as corrupt, never seed over it. */
 export const isNewerVersion = (raw: unknown): boolean => {
@@ -19,18 +19,21 @@ export const isNewerVersion = (raw: unknown): boolean => {
 export function migrate(raw: unknown): Inventory | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as { version?: unknown; units?: unknown; gaveteiros?: unknown; projects?: unknown }
-  if (r.version === 3 && Array.isArray(r.units) && Array.isArray(r.projects)) return raw as Inventory
-  if (r.version === 2 && Array.isArray(r.units)) return { version: 3, units: r.units as Unit[], projects: [] }
-  if ((r.version === 1 || r.version === undefined) && Array.isArray(r.gaveteiros)) {
+  if (r.version === 4 && Array.isArray(r.units) && Array.isArray(r.projects)) return raw as Inventory
+  type V3Unit = Omit<Unit, 'drawers'> & { drawers: Omit<Drawer, 'boxes'>[] }
+  let units: V3Unit[]
+  let projects: Project[] = []
+  if (r.version === 3 && Array.isArray(r.units) && Array.isArray(r.projects)) {
+    units = r.units
+    projects = r.projects
+  } else if (r.version === 2 && Array.isArray(r.units)) units = r.units
+  else if ((r.version === 1 || r.version === undefined) && Array.isArray(r.gaveteiros)) {
     const v1Units = r.gaveteiros as { gavetas?: unknown }[]
     if (!v1Units.every((u) => u && typeof u === 'object' && Array.isArray(u.gavetas))) return null
-    return {
-      version: 3,
-      units: v1Units.map(({ gavetas, ...unit }) => ({ ...(unit as Omit<Unit, 'drawers'>), drawers: gavetas as Drawer[] })),
-      projects: [],
-    }
-  }
-  return null
+    units = v1Units.map(({ gavetas, ...unit }) => ({ ...(unit as Omit<Unit, 'drawers'>), drawers: gavetas as V3Unit['drawers'] }))
+  } else return null
+  if (!units.every((u) => u && typeof u === 'object' && Array.isArray(u.drawers))) return null
+  return { version: 4, units: units.map((u) => ({ ...u, drawers: u.drawers.map((d) => ({ ...d, boxes: [] })) })), projects }
 }
 
 export const findDrawer = (inv: Inventory, id: string): Drawer | undefined =>
@@ -41,9 +44,9 @@ export const findDrawerUnit = (inv: Inventory, drawerId: string): Unit | undefin
 
 export const countItems = (u: Unit): number => u.drawers.reduce((n, d) => n + d.items.length, 0)
 
-/** Same name already in this drawer: add to its quantity instead of duplicating. */
+/** Same name already in the same place (same Box, or both loose): add to its quantity instead of duplicating. */
 export function addItem(drawer: Drawer, input: ItemInput): void {
-  const same = drawer.items.find((i) => normalize(i.name) === normalize(input.name))
+  const same = drawer.items.find((i) => i.boxId === input.boxId && normalize(i.name) === normalize(input.name))
   if (same) {
     same.qty += input.qty
     if (input.note) same.note = input.note // typed note replaces; empty keeps the old one
@@ -74,6 +77,32 @@ export function deleteItem(drawer: Drawer, id: string): void {
   drawer.items = drawer.items.filter((i) => i.id !== id)
 }
 
+// ---------- boxes ----------
+
+export function addBox(drawer: Drawer): void {
+  drawer.boxes.push({ id: newId(), name: `Caixa ${nextNumber('Caixa', drawer.boxes.map((b) => b.name))}` })
+}
+
+/** Deleting a Box never deletes Items: the ones inside become loose in the Drawer. */
+export function removeBox(drawer: Drawer, boxId: string): void {
+  drawer.boxes = drawer.boxes.filter((b) => b.id !== boxId)
+  for (const i of drawer.items) if (i.boxId === boxId) delete i.boxId
+}
+
+/** Puts the Item into a Box of its Drawer; undefined makes it loose. */
+export function moveItem(drawer: Drawer, itemId: string, boxId: string | undefined): void {
+  const i = drawer.items.find((i) => i.id === itemId)!
+  if (boxId) i.boxId = boxId
+  else delete i.boxId
+}
+
+/** True swap: the two Drawers exchange Items and Boxes. Each keeps its own id, name and photo. */
+export function swapDrawers(inv: Inventory, aId: string, bId: string): void {
+  const a = findDrawer(inv, aId)!
+  const b = findDrawer(inv, bId)!
+  ;[a.items, b.items, a.boxes, b.boxes] = [b.items, a.items, b.boxes, a.boxes]
+}
+
 export function removeDrawer(inv: Inventory, unitId: string, drawerId: string): void {
   const u = findUnit(inv, unitId)
   u.drawers = u.drawers.filter((d) => d.id !== drawerId)
@@ -98,7 +127,7 @@ export function removeUnit(inv: Inventory, id: string): void {
 
 // ---------- projects ----------
 
-/** Where an Item lives. Item ids are unique across the whole inventory. Undefined once the Item is deleted. */
+/** Where an Item lives (loose or in a Box: Items stay in `drawer.items` either way). Item ids are unique across the whole inventory. Undefined once the Item is deleted. */
 export function findItem(inv: Inventory, itemId: string): { unit: Unit; drawer: Drawer; item: Item } | undefined {
   for (const unit of inv.units)
     for (const drawer of unit.drawers) {

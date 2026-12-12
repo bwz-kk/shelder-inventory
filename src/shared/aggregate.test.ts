@@ -4,20 +4,20 @@ import { sumByName } from './aggregate.ts'
 import type { Inventory } from './types.ts'
 
 const inv: Inventory = {
-  version: 3,
+  version: 4,
   units: [
     {
       id: 'u1',
       name: 'Gaveteiro 1',
       drawers: [
-        { id: 'g1', name: 'Gaveta 1', items: [{ id: 'a', name: 'ESP 32', qty: 2 }, { id: 'b', name: 'Potenciômetro', qty: 3 }] },
-        { id: 'g2', name: 'Gaveta 2', items: [{ id: 'c', name: 'Arduino', qty: 0, note: 'Uno R3' }] },
+        { id: 'g1', name: 'Gaveta 1', items: [{ id: 'a', name: 'ESP 32', qty: 2 }, { id: 'b', name: 'Potenciômetro', qty: 3 }], boxes: [] },
+        { id: 'g2', name: 'Gaveta 2', items: [{ id: 'c', name: 'Arduino', qty: 0, note: 'Uno R3', boxId: 'b1' }], boxes: [{ id: 'b1', name: 'Caixa 1' }] },
       ],
     },
     {
       id: 'u2',
       name: 'Gaveteiro 2',
-      drawers: [{ id: 'g3', name: 'Gaveta 1', items: [{ id: 'd', name: ' potenciometro ', qty: 2 }, { id: 'e', name: 'ESP32', qty: 1 }] }],
+      drawers: [{ id: 'g3', name: 'Gaveta 1', items: [{ id: 'd', name: ' potenciometro ', qty: 2 }, { id: 'e', name: 'ESP32', qty: 1 }], boxes: [] }],
     },
   ],
   projects: [],
@@ -41,4 +41,8 @@ test('names differing only in spaces sum together; spaced query matches', () => 
   assert.equal(esp?.total, 3)
   assert.deepEqual(sumByName(inv, 'esp 32').map((s) => [s.name, s.total]), [['ESP 32', 3]])
   assert.deepEqual(sumByName(inv, 'esp32').map((s) => s.name), ['ESP 32'])
+})
+
+test('Items inside a Box are found and their location shows the Box', () => {
+  assert.deepEqual(sumByName(inv, 'arduino')[0].locations, [{ drawerId: 'g2', label: 'Gaveteiro 1 › Gaveta 2 › Caixa 1', qty: 0 }])
 })

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { placeLabel } from '../../shared/aggregate'
 import { photoUrl } from '../../shared/ipc'
 import { changeLinkQty, findItem, findProject, linkItem, removeProject, unlinkItem } from '../../shared/model'
 import { removeConfirmText, type Inventory, type Project } from '../../shared/types'
@@ -20,9 +21,8 @@ export default function ProjectPage({ inventory, projectId, update, back }: Prop
   if (!project) return null
 
   const updateProject = (change: (p: Project) => void) => update((inv) => change(findProject(inv, projectId)!))
-  const where = (unitName: string, drawerName: string) => `${unitName} › ${drawerName}`
   const options = inventory.units.flatMap((u) =>
-    u.drawers.flatMap((d) => d.items.map((i) => ({ id: i.id, label: `${i.name} — ${where(u.name, d.name)}` }))),
+    u.drawers.flatMap((d) => d.items.map((i) => ({ id: i.id, label: `${i.name} — ${placeLabel(u, d, i)}` }))),
   )
 
   const pickPhoto = async () => {
@@ -136,7 +136,7 @@ export default function ProjectPage({ inventory, projectId, update, back }: Prop
                   <div className="item-text">
                     <strong>{item.name}</strong>
                     <small>
-                      {where(unit.name, drawer.name)} · {item.qty} em estoque
+                      {placeLabel(unit, drawer, item)} · {item.qty} em estoque
                     </small>
                   </div>
                   <IconButton icon="trash" title="Remover do projeto" tone="red" onClick={onDelete} />
