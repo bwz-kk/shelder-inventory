@@ -37,7 +37,7 @@ gavetas-dados/
 - Photos no longer used by any drawer, item or project are deleted automatically. A photo is never deleted within its first minute. While a `data.corrompido-*.json` file is in the folder, no photo is deleted; remove that file once you no longer need it.
 - If `data.json` was written by a newer version of the app, the app shows an error and changes nothing.
 - **Do not open an upgraded `gavetas-dados/` folder with v0.2.1 or older.** Those versions treat the new format as unreadable and delete every photo.
-- **Upgrading:** the first launch converts an older `data.json` to the version 4 format and keeps the original as `data.v1-backup.json` (from v0.1.x), `data.v2-backup.json` (from v0.2.x) or `data.v3-backup.json` (from a version 3 file).
+- **Upgrading:** the first launch converts an older `data.json` to the version 4 format and keeps the original as `data.v1-backup.json` (from v0.1.x), `data.v2-backup.json` (from v0.2.0 or v0.2.1) or `data.v3-backup.json` (from a version 3 file).
 
 ## Building from source
 
