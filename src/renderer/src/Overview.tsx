@@ -86,14 +86,6 @@ export default function Overview({ inventory, update, query, setQuery, openDrawe
               </div>
             </article>
           ))}
-
-          <button
-            className="glass add-unit"
-            onClick={() => update(addUnit)}
-          >
-            <span className="gel green orb big">+</span>
-            Novo gaveteiro
-          </button>
         </section>
 
         <aside className="glass list">
@@ -119,6 +111,11 @@ export default function Overview({ inventory, update, query, setQuery, openDrawe
           </ul>
         </aside>
       </main>
+
+      <button className="glass add-unit" onClick={() => update(addUnit)}>
+        <span className="gel green orb">+</span>
+        Novo gaveteiro
+      </button>
     </div>
   )
 }
