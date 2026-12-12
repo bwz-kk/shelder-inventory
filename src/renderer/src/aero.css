@@ -102,7 +102,7 @@ button, input { font: inherit; color: inherit; }
 .gel:hover { filter: brightness(1.08) saturate(1.15); }
 .gel:active { box-shadow: inset 0 2px 6px rgba(0, 30, 70, 0.55); }
 .gel:disabled { filter: grayscale(0.8) opacity(0.5); cursor: default; }
-.gel:focus-visible, .field:focus-visible, .drawer:focus-visible, .chip:focus-visible {
+.gel:focus-visible, .field:focus-visible, .drawer:focus-visible, .chip:focus-visible, .add-unit:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9), 0 0 0 6px var(--aero-blue);
 }
@@ -111,7 +111,6 @@ button, input { font: inherit; color: inherit; }
 .gel.yellow { --g1: #fff4c2; --g2: #ffcf3f; --g3: #e0a000; --g4: #f5bd2a; --edge: #9a6c00; }
 .gel.silver { --g1: #ffffff; --g2: #e6eef4; --g3: #c4d3de; --g4: #dde7ee; --edge: #8aa3b5; color: var(--ink); text-shadow: 0 1px 0 #fff; }
 .gel.orb { width: 32px; height: 32px; padding: 0; font-size: 20px; line-height: 1; }
-.gel.orb.big { width: 56px; height: 56px; font-size: 34px; }
 .ico { width: 18px; height: 18px; flex: none; position: relative; }
 
 .field {
@@ -154,7 +153,7 @@ button, input { font: inherit; color: inherit; }
 
 /* ---------- overview ---------- */
 .overview { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 30%, 380px); gap: 16px; }
-.units { overflow: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 20px; padding: 4px 4px 40px; }
+.units { overflow: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 20px; padding: 4px 4px 84px; } /* bottom: clears the fixed .add-unit button (16px + 50px + gap) */
 .unit { width: 230px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .unit-head { width: 100%; display: flex; justify-content: space-between; align-items: center; }
 .unit-head h2 { margin: 0; font-size: 19px; font-weight: 600; }

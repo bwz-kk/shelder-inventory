@@ -1,6 +1,7 @@
 import { sumByName } from '../../shared/aggregate'
 import { addDrawer, addUnit, countItems, removeLastDrawer, removeUnit as removeUnitFrom } from '../../shared/model'
 import { findUnit, removeConfirmText, type Inventory } from '../../shared/types'
+import { useRef } from 'react'
 import type { Update } from './App'
 import { Icon, IconButton, InlineEdit } from './ui'
 
@@ -9,6 +10,7 @@ type Props = { inventory: Inventory; update: Update; query: string; setQuery: (q
 export default function Overview({ inventory, update, query, setQuery, openDrawer }: Props) {
   const summaries = sumByName(inventory, query)
   const searching = query.trim() !== ''
+  const unitsRef = useRef<HTMLElement>(null)
   const hits = new Set(searching ? summaries.flatMap((s) => s.locations.map((l) => l.drawerId)) : [])
 
   const removeUnit = (id: string) => {
@@ -34,7 +36,7 @@ export default function Overview({ inventory, update, query, setQuery, openDrawe
       </header>
 
       <main className="overview">
-        <section className="units">
+        <section className="units" ref={unitsRef}>
           {inventory.units.map((unit) => (
             <article key={unit.id} className="glass unit">
               <header className="unit-head">
@@ -112,8 +114,15 @@ export default function Overview({ inventory, update, query, setQuery, openDrawe
         </aside>
       </main>
 
-      <button className="glass add-unit" onClick={() => update(addUnit)}>
-        <span className="gel green orb">+</span>
+      <button
+        className="glass add-unit"
+        onClick={() => {
+          update(addUnit)
+          // The new unit is appended at the end of the grid, maybe off-screen: scroll to it.
+          requestAnimationFrame(() => unitsRef.current?.scrollTo({ top: unitsRef.current.scrollHeight, behavior: 'smooth' }))
+        }}
+      >
+        <span className="gel green orb" aria-hidden="true">+</span>
         Novo gaveteiro
       </button>
     </div>
