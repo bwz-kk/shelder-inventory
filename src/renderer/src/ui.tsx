@@ -25,6 +25,21 @@ export function IconButton(props: { icon: keyof typeof paths; title: string; onC
   )
 }
 
+export type Tab = 'units' | 'projects'
+
+/** Units / Projects switch in the top bar. The active tab is the blue gel, the other silver. */
+export function Tabs({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
+  return (
+    <nav className="row" aria-label="Abas">
+      {(['units', 'projects'] as const).map((t) => (
+        <button key={t} className={`gel ${t === tab ? '' : 'silver'}`} aria-current={t === tab ? 'page' : undefined} onClick={() => setTab(t)}>
+          {t === 'units' ? 'Gaveteiros' : 'Projetos'}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
 /** Text with a pencil button; turns into an input. Enter/blur saves, Esc cancels. */
 export function InlineEdit({ value, onSave, children }: { value: string; onSave: (v: string) => void; children?: ReactNode }) {
   const [draft, setDraft] = useState<string | null>(null)

@@ -1,22 +1,24 @@
 // Tree operations on an Inventory. Mutating ones change the draft passed in, as inside `update((inv) => ...)`.
 import { normalize } from './aggregate.ts'
-import { findUnit, newDrawer, newId, newUnit, nextNumber, type Drawer, type Inventory, type Item, type ItemInput, type Unit } from './types.ts'
+import { findUnit, newDrawer, newId, newUnit, nextNumber, type Drawer, type Inventory, type Item, type ItemInput, type Project, type Unit } from './types.ts'
 
 /**
  * Brings data.json content up to the current shape. v1 used Portuguese keys
- * (`gaveteiros[].gavetas[]`); v2 uses `units[].drawers[]`. Drawers and items
- * are unchanged. Returns the input itself when already v2, null when unrecognized.
+ * (`gaveteiros[].gavetas[]`); v2 uses `units[].drawers[]`; v3 adds `projects[]`.
+ * Drawers and items are unchanged. Returns the input itself when already v3, null when unrecognized.
  */
 export function migrate(raw: unknown): Inventory | null {
   if (!raw || typeof raw !== 'object') return null
-  const r = raw as { version?: unknown; units?: unknown; gaveteiros?: unknown }
-  if (r.version === 2 && Array.isArray(r.units)) return raw as Inventory
+  const r = raw as { version?: unknown; units?: unknown; gaveteiros?: unknown; projects?: unknown }
+  if (r.version === 3 && Array.isArray(r.units) && Array.isArray(r.projects)) return raw as Inventory
+  if (r.version === 2 && Array.isArray(r.units)) return { version: 3, units: r.units as Unit[], projects: [] }
   if ((r.version === 1 || r.version === undefined) && Array.isArray(r.gaveteiros)) {
     const v1Units = r.gaveteiros as { gavetas?: unknown }[]
     if (!v1Units.every((u) => u && typeof u === 'object' && Array.isArray(u.gavetas))) return null
     return {
-      version: 2,
+      version: 3,
       units: v1Units.map(({ gavetas, ...unit }) => ({ ...(unit as Omit<Unit, 'drawers'>), drawers: gavetas as Drawer[] })),
+      projects: [],
     }
   }
   return null
@@ -85,12 +87,49 @@ export function removeUnit(inv: Inventory, id: string): void {
   inv.units = inv.units.filter((u) => u.id !== id)
 }
 
+// ---------- projects ----------
+
+/** Where an Item lives. Item ids are unique across the whole inventory. Undefined once the Item is deleted. */
+export function findItem(inv: Inventory, itemId: string): { unit: Unit; drawer: Drawer; item: Item } | undefined {
+  for (const unit of inv.units)
+    for (const drawer of unit.drawers) {
+      const item = drawer.items.find((i) => i.id === itemId)
+      if (item) return { unit, drawer, item }
+    }
+}
+
+export const findProject = (inv: Inventory, id: string): Project | undefined => inv.projects.find((p) => p.id === id)
+
+export function addProject(inv: Inventory): void {
+  inv.projects.push({ id: newId(), name: `Projeto ${nextNumber('Projeto', inv.projects.map((p) => p.name))}`, items: [] })
+}
+
+export function removeProject(inv: Inventory, id: string): void {
+  inv.projects = inv.projects.filter((p) => p.id !== id)
+}
+
+/** Item already linked: add to its quantity instead of duplicating. */
+export function linkItem(project: Project, itemId: string, qty: number): void {
+  const same = project.items.find((l) => l.itemId === itemId)
+  if (same) same.qty += qty
+  else project.items.push({ itemId, qty })
+}
+
+export function changeLinkQty(project: Project, itemId: string, delta: number): void {
+  const l = project.items.find((l) => l.itemId === itemId)!
+  l.qty = Math.max(0, l.qty + delta)
+}
+
+export function unlinkItem(project: Project, itemId: string): void {
+  project.items = project.items.filter((l) => l.itemId !== itemId)
+}
+
 // ---------- photo files in fotos/ ----------
 
-export type PhotoOwner = 'drawer' | 'item'
+export type PhotoOwner = 'drawer' | 'item' | 'project'
 
-// Drawer: <drawerId>-<ms><ext>. Item: item-<itemId>-<ms><ext>, so the two never share a name.
-const photoPrefix = (owner: PhotoOwner, id: string): string => (owner === 'item' ? `item-${id}-` : `${id}-`)
+// Drawer: <drawerId>-<ms><ext>. Item: item-<itemId>-<ms><ext>. Project: project-<projectId>-<ms><ext>. They never share a name.
+const photoPrefix = (owner: PhotoOwner, id: string): string => (owner === 'drawer' ? `${id}-` : `${owner}-${id}-`)
 
 export const photoFileName = (owner: PhotoOwner, id: string, ext: string, now = Date.now()): string =>
   `${photoPrefix(owner, id)}${now}${ext}`
@@ -101,13 +140,14 @@ export function isOwnPhotoFile(owner: PhotoOwner, id: string, file: string): boo
   return file.startsWith(p) && /^\d+(\.\w+)?$/.test(file.slice(p.length))
 }
 
-/** Every photo file name the data references: drawer photos plus item photos. Tolerates any input shape (it comes over IPC). */
-export function referencedPhotos(units: unknown): Set<string> {
+/** Every photo file name the data references: drawer, item and project photos. Tolerates any input shape (it comes over IPC). */
+export function referencedPhotos(units: unknown, projects: unknown = []): Set<string> {
   const keep = new Set<string>()
   const add = (o: unknown) => {
     const p = (o as { photo?: unknown } | null)?.photo
     if (typeof p === 'string') keep.add(p)
   }
+  if (Array.isArray(projects)) projects.forEach(add)
   if (!Array.isArray(units)) return keep
   for (const u of units) {
     const drawers = (u as { drawers?: unknown } | null)?.drawers

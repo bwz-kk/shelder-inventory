@@ -2,7 +2,10 @@ export type Item = { id: string; name: string; qty: number; note?: string; photo
 export type ItemInput = Omit<Item, 'id'>
 export type Drawer = { id: string; name: string; photo?: string; items: Item[] }
 export type Unit = { id: string; name: string; drawers: Drawer[] }
-export type Inventory = { version: 2; units: Unit[] }
+/** A Project's use of one inventory Item: a reference by Item id plus the quantity used. Drawer stock is not changed. */
+export type ProjectItem = { itemId: string; qty: number }
+export type Project = { id: string; name: string; photo?: string; items: ProjectItem[] }
+export type Inventory = { version: 3; units: Unit[]; projects: Project[] }
 
 export const newId = (): string =>
   Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
@@ -20,7 +23,7 @@ export const newUnit = (n: number): Unit => ({
   drawers: Array.from({ length: 4 }, (_, i) => newDrawer(i + 1)),
 })
 
-export const seed = (): Inventory => ({ version: 2, units: [newUnit(1), newUnit(2)] })
+export const seed = (): Inventory => ({ version: 3, units: [newUnit(1), newUnit(2)], projects: [] })
 
 export const findUnit = (inv: Inventory, id: string): Unit => inv.units.find((u) => u.id === id)!
 

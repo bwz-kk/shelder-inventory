@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { sumByName } from '../../shared/aggregate'
 import { addDrawer, addUnit, countItems, removeLastDrawer, removeUnit as removeUnitFrom } from '../../shared/model'
 import { findUnit, removeConfirmText, type Inventory } from '../../shared/types'
@@ -5,9 +6,9 @@ import { useRef } from 'react'
 import type { Update } from './App'
 import { Icon, IconButton, InlineEdit } from './ui'
 
-type Props = { inventory: Inventory; update: Update; query: string; setQuery: (q: string) => void; openDrawer: (drawerId: string) => void }
+type Props = { inventory: Inventory; update: Update; query: string; setQuery: (q: string) => void; openDrawer: (drawerId: string) => void; tabs: ReactNode }
 
-export default function Overview({ inventory, update, query, setQuery, openDrawer }: Props) {
+export default function Overview({ inventory, update, query, setQuery, openDrawer, tabs }: Props) {
   const summaries = sumByName(inventory, query)
   const searching = query.trim() !== ''
   const unitsRef = useRef<HTMLElement>(null)
@@ -23,6 +24,7 @@ export default function Overview({ inventory, update, query, setQuery, openDrawe
     <div className="page">
       <header className="glass topbar">
         <h1 className="title">Inventário de Gavetas Infinitas 2000</h1>
+        {tabs}
         <label className="search">
           <Icon name="search" />
           <input

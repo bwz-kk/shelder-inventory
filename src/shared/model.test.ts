@@ -1,16 +1,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addDrawer, addItem, changeQty, countItems, findDrawer, findDrawerUnit, isOwnPhotoFile, migrate, orderItems, photoFileName, referencedPhotos, removeLastDrawer, removeUnit, setItemPhoto, updateItem } from './model.ts'
+import { addDrawer, addItem, addProject, changeLinkQty, changeQty, countItems, findDrawer, findDrawerUnit, findItem, isOwnPhotoFile, linkItem, migrate, orderItems, photoFileName, referencedPhotos, removeLastDrawer, removeProject, removeUnit, setItemPhoto, unlinkItem, updateItem } from './model.ts'
 import type { Drawer, Inventory } from './types.ts'
 
 const drawer = (): Drawer => ({ id: 'g1', name: 'Gaveta 1', items: [{ id: 'i1', name: 'Potenciômetro', qty: 2, note: 'old' }] })
 
 const inventory = (): Inventory => ({
-  version: 2,
+  version: 3,
   units: [
     { id: 'u1', name: 'Gaveteiro 1', drawers: [drawer(), { id: 'g2', name: 'Gaveta 2', items: [] }] },
     { id: 'u2', name: 'Gaveteiro 2', drawers: [] },
   ],
+  projects: [],
 })
 
 test('addItem merges same normalized name and adds qty', () => {
@@ -87,9 +88,9 @@ const v1 = () => ({
   ],
 })
 
-test('migrate: v1 becomes v2 keeping ids, names, photos, items and notes', () => {
+test('migrate: v1 becomes v3 keeping ids, names, photos, items and notes', () => {
   assert.deepEqual(migrate(v1()), {
-    version: 2,
+    version: 3,
     units: [
       {
         id: 'u1',
@@ -101,19 +102,27 @@ test('migrate: v1 becomes v2 keeping ids, names, photos, items and notes', () =>
       },
       { id: 'u2', name: 'Gaveteiro 2', drawers: [] },
     ],
+    projects: [],
   })
   const { version: _, ...noVersion } = v1()
   assert.deepEqual(migrate(noVersion), migrate(v1()))
 })
 
-test('migrate: v2 passes through unchanged', () => {
+test('migrate: v2 becomes v3 with no projects, units unchanged', () => {
+  const { projects: _, ...rest } = inventory()
+  const v2 = { ...rest, version: 2 }
+  assert.deepEqual(migrate(v2), inventory())
+  assert.equal(v2.version, 2) // input not mutated
+})
+
+test('migrate: v3 passes through unchanged', () => {
   const inv = inventory()
   assert.equal(migrate(inv), inv)
   assert.deepEqual(inv, inventory())
 })
 
 test('migrate: unrecognized input returns null', () => {
-  for (const junk of [null, undefined, 42, 'x', [], {}, { version: 3, units: [] }, { version: 2 }, { gaveteiros: [{ id: 'u1' }] }, { version: 2, gaveteiros: [] }]) {
+  for (const junk of [null, undefined, 42, 'x', [], {}, { version: 3, units: [] }, { version: 4, units: [], projects: [] }, { version: 2 }, { gaveteiros: [{ id: 'u1' }] }, { version: 2, gaveteiros: [] }]) {
     assert.equal(migrate(junk), null, JSON.stringify(junk))
   }
 })
@@ -150,6 +159,43 @@ test('referencedPhotos collects drawer and item photos and ignores junk', () => 
   assert.deepEqual([...referencedPhotos(inv.units)].sort(), ['g1-1.jpg', 'item-i1-2.jpg', 'item-i3-3.png'])
   assert.equal(referencedPhotos([null, 1, { drawers: [null, { photo: 7, items: [null, { photo: 'a.jpg' }] }] }]).size, 1)
   assert.equal(referencedPhotos('x').size, 0)
+  assert.deepEqual([...referencedPhotos([], [{ id: 'p1', name: 'P', photo: 'project-p1-4.jpg', items: [] }, null, { photo: 1 }])], ['project-p1-4.jpg'])
+})
+
+test('project photo names never collide with drawer or item photos', () => {
+  assert.equal(photoFileName('project', 'p1', '.jpg', 42), 'project-p1-42.jpg')
+  assert.ok(isOwnPhotoFile('project', 'p1', 'project-p1-42.jpg'))
+  for (const [owner, id] of [['drawer', 'p1'], ['drawer', 'project'], ['item', 'p1']] as const) assert.equal(isOwnPhotoFile(owner, id, 'project-p1-42.jpg'), false)
+  assert.equal(isOwnPhotoFile('project', 'p1', 'item-p1-42.jpg'), false)
+})
+
+test('projects: add, link merges qty, change qty never below 0, unlink, remove', () => {
+  const inv = inventory()
+  addProject(inv)
+  addProject(inv)
+  assert.deepEqual(inv.projects.map((p) => p.name), ['Projeto 1', 'Projeto 2'])
+  const p = inv.projects[0]
+  linkItem(p, 'i1', 2)
+  linkItem(p, 'i1', 3)
+  linkItem(p, 'gone', 1)
+  assert.deepEqual(p.items, [{ itemId: 'i1', qty: 5 }, { itemId: 'gone', qty: 1 }])
+  changeLinkQty(p, 'i1', -9)
+  assert.equal(p.items[0].qty, 0)
+  unlinkItem(p, 'gone')
+  assert.deepEqual(p.items, [{ itemId: 'i1', qty: 0 }])
+  assert.equal(inv.units[0].drawers[0].items[0].qty, 2) // drawer stock untouched
+  removeProject(inv, p.id)
+  assert.deepEqual(inv.projects.map((p) => p.name), ['Projeto 2'])
+})
+
+test('findItem locates unit and drawer; undefined once the item is deleted', () => {
+  const inv = inventory()
+  const hit = findItem(inv, 'i1')!
+  assert.equal(hit.unit.id, 'u1')
+  assert.equal(hit.drawer.id, 'g1')
+  assert.equal(hit.item.name, 'Potenciômetro')
+  inv.units[0].drawers[0].items = []
+  assert.equal(findItem(inv, 'i1'), undefined)
 })
 
 test('orderItems sorts A-Z (accents/case natural, qty 0 in place) without mutating; added keeps order', () => {
