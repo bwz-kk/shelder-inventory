@@ -4,7 +4,7 @@ import { sumByName } from './aggregate.ts'
 import type { Inventory } from './types.ts'
 
 const inv: Inventory = {
-  version: 2,
+  version: 3,
   units: [
     {
       id: 'u1',
@@ -20,6 +20,7 @@ const inv: Inventory = {
       drawers: [{ id: 'g3', name: 'Gaveta 1', items: [{ id: 'd', name: ' potenciometro ', qty: 2 }, { id: 'e', name: 'ESP32', qty: 1 }] }],
     },
   ],
+  projects: [],
 }
 
 test('sums duplicates across drawers, ignoring case, accents and spaces', () => {

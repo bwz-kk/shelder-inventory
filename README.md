@@ -34,8 +34,10 @@ gavetas-dados/
 - **Backup:** copy the `.exe` together with the `gavetas-dados/` folder. To move the app to another PC, copy both.
 - Every change is saved immediately. The app writes a temporary file and then renames it, so a crash never leaves a half-written `data.json`.
 - If `data.json` cannot be read, the app keeps it as `data.corrompido-<timestamp>.json` and starts fresh. It never overwrites the unreadable file.
-- Photos no longer used by any drawer or item are deleted automatically. A photo is never deleted within its first minute.
-- **Upgrading from v0.1.x:** the first launch converts `data.json` to the version 2 format and keeps the original as `data.v1-backup.json`.
+- Photos no longer used by any drawer, item or project are deleted automatically. A photo is never deleted within its first minute. While a `data.corrompido-*.json` file is in the folder, no photo is deleted; remove that file once you no longer need it.
+- If `data.json` was written by a newer version of the app, the app shows an error and changes nothing.
+- **Do not open an upgraded `gavetas-dados/` folder with v0.2.1 or older.** Those versions treat the new format as unreadable and delete every photo.
+- **Upgrading:** the first launch converts an older `data.json` to the version 3 format and keeps the original as `data.v1-backup.json` (from v0.1.x) or `data.v2-backup.json` (from v0.2.x).
 
 ## Building from source
 
