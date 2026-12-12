@@ -311,6 +311,9 @@ button, input, select { font: inherit; color: inherit; }
   box-shadow: 0 2px 6px rgba(0, 60, 120, 0.15);
 }
 .item.editing { display: block; }
+.item.in-box { margin-left: 24px; }
+.box-head { display: flex; align-items: center; gap: 10px; margin-top: 6px; color: var(--cerulean); }
+.move-field { flex: 0 1 150px; width: 0; }
 .qty-ctrl { display: flex; align-items: center; gap: 6px; }
 .qty-ctrl .gel.orb { width: 28px; height: 28px; }
 .qty-ctrl .qty { text-align: center; font-size: 18px; }

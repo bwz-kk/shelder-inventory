@@ -39,7 +39,7 @@ ipcMain.handle(IPC.load, () => {
     return null // cleanupAllowed stays false while the renamed file exists
   }
   cleanupAllowed = !hasCorruptFile()
-  // Migrated: keep the original once per old version (data.v1-backup.json, data.v2-backup.json). The new shape reaches disk on the next save.
+  // Migrated: keep the original once per old version (data.v1-backup.json … data.v3-backup.json). The new shape reaches disk on the next save.
   if (inventory !== raw) {
     const backupFile = join(dataDir, `data.v${(raw as { version?: number }).version ?? 1}-backup.json`)
     if (!existsSync(backupFile)) copyFileSync(dataFile, backupFile)
@@ -49,7 +49,7 @@ ipcMain.handle(IPC.load, () => {
 
 ipcMain.handle(IPC.save, (_e, inventory: unknown) => {
   const { units, projects } = (inventory ?? {}) as { units?: unknown; projects?: unknown }
-  if (!inventory || typeof inventory !== 'object' || (inventory as { version?: unknown }).version !== 3 || !Array.isArray(units) || !Array.isArray(projects)) {
+  if (!inventory || typeof inventory !== 'object' || (inventory as { version?: unknown }).version !== 4 || !Array.isArray(units) || !Array.isArray(projects)) {
     throw new Error('invalid data')
   }
   const tmp = dataFile + '.tmp'
