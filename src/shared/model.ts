@@ -2,11 +2,6 @@
 import { normalize } from './aggregate.ts'
 import { findUnit, newDrawer, newId, newUnit, nextNumber, type Drawer, type Inventory, type Item, type ItemInput, type Project, type Unit } from './types.ts'
 
-/**
- * Brings data.json content up to the current shape. v1 used Portuguese keys
- * (`gaveteiros[].gavetas[]`); v2 uses `units[].drawers[]`; v3 adds `projects[]`; v4 adds `boxes[]` to every drawer.
- * Items are unchanged (none starts in a Box). Returns the input itself when already v4, null when unrecognized.
- */
 /** Schema version this build reads and writes. */
 export const SCHEMA_VERSION = 4
 
@@ -16,10 +11,26 @@ export const isNewerVersion = (raw: unknown): boolean => {
   return typeof v === 'number' && v > SCHEMA_VERSION
 }
 
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object'
+
+/** Every unit has a drawers array, every drawer is an object with an items array (and a boxes array from v4 on). */
+const validUnits = (units: unknown[], withBoxes: boolean): boolean =>
+  units.every(
+    (u) =>
+      isObj(u) &&
+      Array.isArray(u.drawers) &&
+      u.drawers.every((d) => isObj(d) && Array.isArray(d.items) && (!withBoxes || Array.isArray(d.boxes))),
+  )
+
+/**
+ * Brings data.json content up to the current shape. v1 used Portuguese keys
+ * (`gaveteiros[].gavetas[]`); v2 uses `units[].drawers[]`; v3 adds `projects[]`; v4 adds `boxes[]` to every drawer.
+ * Items are unchanged (none starts in a Box). Returns the input itself when already v4, null when unrecognized.
+ */
 export function migrate(raw: unknown): Inventory | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as { version?: unknown; units?: unknown; gaveteiros?: unknown; projects?: unknown }
-  if (r.version === 4 && Array.isArray(r.units) && Array.isArray(r.projects)) return raw as Inventory
+  if (r.version === 4 && Array.isArray(r.units) && Array.isArray(r.projects)) return validUnits(r.units, true) ? (raw as Inventory) : null
   type V3Unit = Omit<Unit, 'drawers'> & { drawers: Omit<Drawer, 'boxes'>[] }
   let units: V3Unit[]
   let projects: Project[] = []
@@ -32,7 +43,7 @@ export function migrate(raw: unknown): Inventory | null {
     if (!v1Units.every((u) => u && typeof u === 'object' && Array.isArray(u.gavetas))) return null
     units = v1Units.map(({ gavetas, ...unit }) => ({ ...(unit as Omit<Unit, 'drawers'>), drawers: gavetas as V3Unit['drawers'] }))
   } else return null
-  if (!units.every((u) => u && typeof u === 'object' && Array.isArray(u.drawers))) return null
+  if (!validUnits(units, false)) return null
   return { version: 4, units: units.map((u) => ({ ...u, drawers: u.drawers.map((d) => ({ ...d, boxes: [] })) })), projects }
 }
 

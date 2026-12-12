@@ -266,3 +266,13 @@ test('swapDrawers exchanges Items and Boxes across units; names, photos and ids 
   const hit = findItem(inv, 'i1')!
   assert.deepEqual([hit.unit.id, hit.drawer.id, hit.item.boxId], ['u2', 'g3', boxes[0].id])
 })
+
+test('migrate: a malformed drawer makes the file unrecognized instead of crashing the page later', () => {
+  const unit = (drawers: unknown[]) => ({ id: 'u', name: 'G', drawers })
+  assert.equal(migrate({ version: 4, units: [unit([{ id: 'd', name: 'g', items: [] }])], projects: [] }), null) // no boxes
+  assert.equal(migrate({ version: 4, units: [{ id: 'u', name: 'G' }], projects: [] }), null) // no drawers
+  assert.equal(migrate({ version: 3, units: [unit([null])], projects: [] }), null)
+  assert.equal(migrate({ version: 2, units: [unit([{ id: 'd', name: 'g' }])] }), null) // no items
+  const ok = { version: 4, units: [unit([{ id: 'd', name: 'g', items: [], boxes: [] }])], projects: [] }
+  assert.equal(migrate(ok), ok)
+})
